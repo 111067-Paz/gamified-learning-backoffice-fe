@@ -12,9 +12,9 @@ import { GenericButton, GenericCard } from '@platform/ui-kit';
   standalone: true,
   imports: [RouterLink, GenericCard, GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './user-role.html',
+  templateUrl: './user-role-page.component.html',
 })
-export class UserRole {
+export class UserRolePageComponent {
   private readonly adminService = inject(AdminService);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
