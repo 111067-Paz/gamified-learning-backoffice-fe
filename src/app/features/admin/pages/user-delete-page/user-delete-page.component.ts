@@ -8,14 +8,22 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OtpInput } from '../../ui/otp-input/otp-input';
-import { GenericCard, GenericButton } from '@platform/ui-kit';
+import { GenericCard, GenericButton, GenericInput, GenericTitle } from '@platform/ui-kit';
 
 type Step = 'confirm' | 'code' | 'done';
 
 @Component({
   selector: 'app-user-delete-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, OtpInput, GenericCard, GenericButton],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    OtpInput,
+    GenericCard,
+    GenericButton,
+    GenericInput,
+    GenericTitle,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-delete-page.component.html',
   styleUrl: './user-delete-page.component.css',
