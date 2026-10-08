@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericEmptyState } from '@platform/ui-kit';
+import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@platform/ui-kit';
 
 import {
   ALERT_INDICATOR_LABELS,
@@ -15,7 +15,7 @@ import {
 @Component({
   selector: 'app-active-alerts-list',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton, GenericEmptyState],
+  imports: [DatePipe, GenericBadge, GenericButton, GenericCard, GenericEmptyState],
   templateUrl: './active-alerts-list.component.html',
   styleUrl: './active-alerts-list.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
