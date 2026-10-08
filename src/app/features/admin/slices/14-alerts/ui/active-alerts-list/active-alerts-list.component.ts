@@ -1,4 +1,4 @@
-﻿import { DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericEmptyState } from '@platform/ui-kit';
@@ -39,6 +39,6 @@ export class ActiveAlertsListComponent {
    */
   formatValue(alert: Alert): string {
     const unit = ALERT_INDICATOR_UNITS[alert.indicator] ?? '';
-    return `${alert.currentValue} ${unit}`;
+    return unit ? `${alert.currentValue} ${unit}` : `${alert.currentValue}`;
   }
 }
