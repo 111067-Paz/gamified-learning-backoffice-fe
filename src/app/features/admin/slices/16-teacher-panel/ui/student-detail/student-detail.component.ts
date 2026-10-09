@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericAvatar, GenericBadge, GenericModal, GenericProgress } from '@platform/ui-kit';
+import { GenericAvatar, GenericBadge, GenericDrawer, GenericProgress } from '@platform/ui-kit';
 
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
@@ -13,7 +13,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
  */
 @Component({
   selector: 'app-teacher-panel-student-detail',
-  imports: [OverlayFocusDirective, GenericAvatar, GenericBadge, GenericModal, GenericProgress],
+  imports: [OverlayFocusDirective, GenericAvatar, GenericBadge, GenericDrawer, GenericProgress],
   templateUrl: './student-detail.component.html',
   styleUrl: './student-detail.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
