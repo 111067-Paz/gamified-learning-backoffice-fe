@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@platform/ui-kit';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+  GenericTitle,
+} from '@platform/ui-kit';
 
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
@@ -16,7 +22,14 @@ const STAR_KEYS = ['1', '2', '3', '4', '5'];
 @Component({
   selector: 'app-kpi-dashboard-page',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericSpinner, KpiStatCardComponent],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+    GenericTitle,
+    KpiStatCardComponent,
+  ],
   templateUrl: './kpi-dashboard-page.component.html',
   styleUrl: './kpi-dashboard-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
