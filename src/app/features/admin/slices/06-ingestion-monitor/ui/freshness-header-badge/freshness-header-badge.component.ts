@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
 import { ArcadeTone, GenericBadge, GenericTooltip } from '@platform/ui-kit';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
-import { sourceLabel } from '../ingestion-labels';
+import { sourceLabel } from '../../data-access/ingestion-labels';
 
 /** Threshold assumed when the backend does not send one (PAR-23 default). */
 export const DEFAULT_THRESHOLD_MINUTES = 15;
