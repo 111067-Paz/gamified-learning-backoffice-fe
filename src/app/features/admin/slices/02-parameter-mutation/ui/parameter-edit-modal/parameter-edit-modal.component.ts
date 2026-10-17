@@ -22,6 +22,7 @@ import {
   GenericTextarea,
 } from '@platform/ui-kit';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import {
@@ -104,6 +105,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     GenericDrawer,
     GenericIconButton,
     GenericTextarea,
+    OverlayFocusDirective,
     ParameterConfirmDialogComponent,
     ParameterValueComponent,
     TPipe,
