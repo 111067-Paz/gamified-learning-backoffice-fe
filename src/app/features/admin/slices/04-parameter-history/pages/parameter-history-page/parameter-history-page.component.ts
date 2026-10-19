@@ -6,7 +6,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTitle,
 } from '@platform/ui-kit';
 
@@ -29,7 +29,7 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTitle,
     ParameterHistoryListComponent,
   ],
