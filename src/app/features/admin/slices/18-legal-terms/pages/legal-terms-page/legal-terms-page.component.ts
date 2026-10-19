@@ -13,7 +13,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelectOption,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTextarea,
 } from '@platform/ui-kit';
 
@@ -178,8 +178,9 @@ function formatSemVer(v: SemVer): string {
     GenericInput,
     GenericModal,
     GenericSegmented,
+
+    GenericSkeleton,
     LocalePickerComponent,
-    GenericSpinner,
     GenericTextarea,
     TPipe,
   ],
