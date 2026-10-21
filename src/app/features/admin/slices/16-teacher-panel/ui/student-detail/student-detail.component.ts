@@ -5,6 +5,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericDrawer,
+  GenericIcon,
   GenericProgress,
 } from '@platform/ui-kit';
 
@@ -26,6 +27,7 @@ import { TPipe } from '../../../../../../core/i18n';
     GenericBadge,
     GenericButton,
     GenericDrawer,
+    GenericIcon,
     GenericProgress,
     TPipe,
   ],
