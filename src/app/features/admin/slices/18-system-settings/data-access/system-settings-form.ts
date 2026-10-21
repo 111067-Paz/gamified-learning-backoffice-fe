@@ -2,13 +2,19 @@ import { formatDate } from '@angular/common';
 
 import {
   INSTITUTIONAL_DOMAIN_PATTERN,
+  MAX_ORGANIZATION_LOGO_BYTES,
+  ORGANIZATION_LOGO_TYPES,
+  OrganizationLogoType,
   ReportLimits,
   SUPPORTED_NUMBER_LOCALES,
   SYSTEM_SETTING_KEYS,
   SystemSettingKey,
   SystemSettingValueMap,
   SystemSettings,
+  normalizeDomainString,
 } from '../../../../../core/config/system-settings';
+
+export { normalizeDomainString };
 
 /** Longest report period the backend accepts (SystemSettingRules.MAX_PERIOD_DAYS). */
 export const MAX_PERIOD_DAYS = 366;
@@ -66,11 +72,60 @@ export const NUMBER_LOCALE_NAME_KEYS: Readonly<Record<string, string>> = {
 /** Date patterns offered, so the admin picks how a date looks instead of typing a pattern. */
 export const DATE_TIME_FORMATS: readonly string[] = [
   'dd/MM/yyyy HH:mm',
+  'dd/MM/yyyy hh:mm a',
   'dd/MM/yyyy',
   'd/M/yy HH:mm',
+  'd/M/yy hh:mm a',
   'yyyy-MM-dd HH:mm',
+  'yyyy-MM-dd hh:mm a',
   'dd-MM-yyyy HH:mm',
+  'dd-MM-yyyy hh:mm a',
 ];
+
+/**
+ * Clock cycle of a date-time pattern: 24-hour (e.g. 14:30), 12-hour (e.g. 02:30 p. m.), or
+ * `none` when the pattern shows no time at all, so there is no cycle to choose.
+ */
+export type TimeCycle = '12h' | '24h' | 'none';
+
+/** The cycles the admin can switch to; `none` only ever comes from the pattern itself. */
+export type SelectableTimeCycle = Exclude<TimeCycle, 'none'>;
+
+/** Whether a value picked in the cycle selector is one the form can apply. */
+export function isSelectableTimeCycle(value: string): value is SelectableTimeCycle {
+  return value === '12h' || value === '24h';
+}
+
+/** Clock cycle of a pattern, read from its hour letters (`h` 12-hour, `H` 24-hour). */
+export function extractTimeCycle(pattern: string): TimeCycle {
+  if (pattern.includes('h')) return '12h';
+  if (pattern.includes('H')) return '24h';
+  return 'none';
+}
+
+/**
+ * The pattern switched to the requested cycle. A pattern without time, or already in that
+ * cycle, comes back unchanged, so switching back and forth always returns the original.
+ */
+export function applyTimeCycle(pattern: string, cycle: SelectableTimeCycle): string {
+  const current = extractTimeCycle(pattern);
+  if (current === 'none' || current === cycle) return pattern;
+
+  if (cycle === '12h') {
+    const twelveHour = pattern.replace(/H/g, 'h');
+    // The day period goes right after the time (hour, minutes and seconds) it qualifies.
+    return pattern.includes('a')
+      ? twelveHour
+      : twelveHour.replace(/h{1,2}(?::mm(?::ss)?)?/, time => `${time} a`);
+  }
+
+  // Back to 24-hour: the day period goes away, and so does the space that joined it.
+  return pattern
+    .replace(/h/g, 'H')
+    .replace(/a+/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 /** Reference instant of the previews: a two-digit day, month and hour show every pattern letter. */
 export const PREVIEW_INSTANT = new Date(Date.UTC(2026, 9, 25, 17, 45));
@@ -86,11 +141,14 @@ export type ReportLimitsDraft = Record<ReportLimitField, string>;
 
 /** Everything the form edits. */
 export interface SystemSettingsDraft {
+  /** Base64 data URL of the organization logo; empty when none is configured. */
+  organizationLogo: string;
   language: string;
   timeZone: string;
   dateTimeFormat: string;
   numberLocale: string;
   reportLimits: ReportLimitsDraft;
+  institutionalDomains: string[];
   institutionalDomain: string;
 }
 
@@ -106,7 +164,9 @@ export type SystemSettingsErrors = Partial<Record<SystemSettingsField, string>>;
 /** Starts the form from the active settings. */
 export function toDraft(settings: SystemSettings): SystemSettingsDraft {
   const { minDays, defaultDays, maxDays } = settings.reportLimits;
+  const domains = settings.institutionalDomains.map(d => normalizeDomainString(d));
   return {
+    organizationLogo: settings.organizationLogo ?? '',
     language: settings.language,
     timeZone: settings.timeZone,
     dateTimeFormat: settings.dateTimeFormat,
@@ -116,7 +176,8 @@ export function toDraft(settings: SystemSettings): SystemSettingsDraft {
       defaultDays: String(defaultDays),
       maxDays: String(maxDays),
     },
-    institutionalDomain: settings.institutionalDomain.trim().toLowerCase(),
+    institutionalDomains: domains,
+    institutionalDomain: domains[0] ?? '',
   };
 }
 
@@ -210,10 +271,93 @@ export function validateReportLimits(draft: ReportLimitsDraft): SystemSettingsEr
 }
 
 /**
- * Checks the institutional domain: mandatory, valid domain name with at least one dot.
+ * Most trusted devices a user can have (PAR-27); 0 turns the feature off. Copied by hand from the
+ * `validation_rules` seeded by backoffice `V43__par27_trusted_devices_max.sql`: change both together.
+ */
+export const MAX_TRUSTED_DEVICES = 10;
+
+/** The number of trusted devices typed in the form, or null when it is not a whole 0..10. */
+export function parseTrustedDevices(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const devices = Number(trimmed);
+  return devices <= MAX_TRUSTED_DEVICES ? devices : null;
+}
+
+/** Checks the maximum of trusted devices the way the backend does (whole number, 0 to 10). */
+export function validateTrustedDevices(text: string): string | null {
+  return parseTrustedDevices(text) === null ? 'admin.settings.errors.trustedDevices' : null;
+}
+
+/**
+ * Whether a typed maximum is the saved one, compared as a number like `sameLimit`: "05" is the
+ * saved 5, so it does not enable a save that would send nothing.
+ */
+export function sameTrustedDevices(text: string, saved: number): boolean {
+  return parseTrustedDevices(text) === saved;
+}
+
+/** Whether two lists of domains have the exact same normalized entries in the same order. */
+export function sameDomains(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every(
+    (domain, index) => normalizeDomainString(domain) === normalizeDomainString(b[index] ?? ''),
+  );
+}
+
+/**
+ * Checks the institutional domains list:
+ * - At least one domain is required.
+ * - Every domain in the list must match INSTITUTIONAL_DOMAIN_PATTERN.
+ */
+export function validateInstitutionalDomains(domains: readonly string[]): string | null {
+  if (domains.length === 0) {
+    return 'admin.settings.errors.domainRequired';
+  }
+  for (const domain of domains) {
+    const normalized = normalizeDomainString(domain);
+    if (!normalized || !INSTITUTIONAL_DOMAIN_PATTERN.test(normalized)) {
+      return 'admin.settings.errors.domainInvalid';
+    }
+  }
+  return null;
+}
+
+/**
+ * Validates a single candidate domain input to be added:
+ * - Cannot be blank.
+ * - Must match INSTITUTIONAL_DOMAIN_PATTERN after stripping leading '@'.
+ * - Must not already exist in the list.
+ */
+export function validateNewDomainInput(raw: string, existing: readonly string[]): string | null {
+  const normalized = normalizeDomainString(raw);
+  if (!normalized) {
+    return 'admin.settings.errors.domainRequired';
+  }
+  if (!INSTITUTIONAL_DOMAIN_PATTERN.test(normalized)) {
+    return 'admin.settings.errors.domainInvalid';
+  }
+  if (existing.some(d => normalizeDomainString(d) === normalized)) {
+    return 'admin.settings.errors.domainAlreadyAdded';
+  }
+  return null;
+}
+
+/**
+ * Parses domain inputs separated by commas, semicolons or whitespace.
+ */
+export function parseDomainInputs(raw: string): string[] {
+  return raw
+    .split(/[,;\s]+/)
+    .map(d => normalizeDomainString(d))
+    .filter(d => d.length > 0);
+}
+
+/**
+ * Backward compatibility check for a single domain name.
  */
 export function validateInstitutionalDomain(domain: string): string | null {
-  const trimmed = domain.trim();
+  const trimmed = normalizeDomainString(domain);
   if (!trimmed) {
     return 'admin.settings.errors.domainRequired';
   }
@@ -221,6 +365,64 @@ export function validateInstitutionalDomain(domain: string): string | null {
     return 'admin.settings.errors.domainInvalid';
   }
   return null;
+}
+
+/**
+ * Client-side check of a picked logo, mirroring what the model accepts: an SVG, PNG or
+ * WebP file of at most `MAX_ORGANIZATION_LOGO_BYTES`. UX only: the model validates again
+ * whatever the backend returns.
+ */
+export function validateOrganizationLogoFile(file: File): string | null {
+  if (!organizationLogoType(file)) {
+    return 'admin.settings.errors.logoFormat';
+  }
+  if (file.size === 0) {
+    return 'admin.settings.errors.logoEmpty';
+  }
+  if (file.size > MAX_ORGANIZATION_LOGO_BYTES) {
+    return 'admin.settings.errors.logoTooLarge';
+  }
+  return null;
+}
+
+/** Image type of each logo extension, for files the browser reports without a type. */
+const ORGANIZATION_LOGO_EXTENSION_TYPES: Readonly<Record<string, OrganizationLogoType>> = {
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  webp: 'image/webp',
+};
+
+/**
+ * Accepted image type of a picked logo: the type the browser reports or, when it reports
+ * none (some Windows setups leave it empty), the one of its extension. Null if not accepted.
+ */
+export function organizationLogoType(file: File): OrganizationLogoType | null {
+  if (file.type) {
+    return (ORGANIZATION_LOGO_TYPES as readonly string[]).includes(file.type)
+      ? (file.type as OrganizationLogoType)
+      : null;
+  }
+  const extension = file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase();
+  return ORGANIZATION_LOGO_EXTENSION_TYPES[extension] ?? null;
+}
+
+/**
+ * Reads a picked logo as a base64 data URL, the form the setting is persisted in. The URL
+ * carries the validated `type`, not whatever the browser guessed for the file.
+ */
+export function readOrganizationLogo(file: File, type: OrganizationLogoType): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result.replace(/^data:[^,]*;base64,/, `data:${type};base64,`));
+      } else {
+        reject(new Error('The logo could not be read as a data URL.'));
+      }
+    };
+    reader.onerror = (): void => reject(reader.error ?? new Error('The logo could not be read.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 /** One pending PUT: the key and the value it sends. */
@@ -239,6 +441,13 @@ export function changedSettings(
   saved: SystemSettings,
 ): SettingChange[] {
   const changes: SettingChange[] = [];
+  if (draft.organizationLogo !== (saved.organizationLogo ?? '')) {
+    changes.push({
+      key: SYSTEM_SETTING_KEYS.organizationLogo,
+      field: 'organizationLogo',
+      value: draft.organizationLogo || null,
+    });
+  }
   if (draft.language !== saved.language) {
     changes.push({
       key: SYSTEM_SETTING_KEYS.language,
@@ -276,14 +485,11 @@ export function changedSettings(
   ) {
     changes.push({ key: SYSTEM_SETTING_KEYS.reportLimits, field: 'reportLimits', value: limits });
   }
-  if (
-    draft.institutionalDomain.trim().toLowerCase() !==
-    saved.institutionalDomain.trim().toLowerCase()
-  ) {
+  if (!sameDomains(draft.institutionalDomains, saved.institutionalDomains)) {
     changes.push({
       key: SYSTEM_SETTING_KEYS.institutionalDomain,
-      field: 'institutionalDomain',
-      value: draft.institutionalDomain.trim().toLowerCase(),
+      field: 'institutionalDomains',
+      value: draft.institutionalDomains.map(d => normalizeDomainString(d)),
     });
   }
   return changes;
@@ -296,6 +502,7 @@ export function dirtyFields(
 ): (keyof SystemSettingsDraft)[] {
   const savedDraft = toDraft(saved);
   const fields: (keyof SystemSettingsDraft)[] = [];
+  if (draft.organizationLogo !== savedDraft.organizationLogo) fields.push('organizationLogo');
   if (draft.language !== savedDraft.language) fields.push('language');
   if (draft.timeZone !== savedDraft.timeZone) fields.push('timeZone');
   if (draft.dateTimeFormat !== savedDraft.dateTimeFormat) fields.push('dateTimeFormat');
@@ -307,11 +514,8 @@ export function dirtyFields(
   ) {
     fields.push('reportLimits');
   }
-  if (
-    draft.institutionalDomain.trim().toLowerCase() !==
-    savedDraft.institutionalDomain.trim().toLowerCase()
-  ) {
-    fields.push('institutionalDomain');
+  if (!sameDomains(draft.institutionalDomains, saved.institutionalDomains)) {
+    fields.push('institutionalDomains');
   }
   return fields;
 }

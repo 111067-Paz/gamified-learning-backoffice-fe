@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { Alert, AlertThreshold } from '../../data-access/alerts.models';
@@ -83,7 +84,6 @@ class AlertsServiceStub {
 
   updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
   deleteThreshold = (): Observable<void> => of(undefined);
-  resolveAlert = (): Observable<Alert> => of({} as Alert);
   notifyAlert = (): Observable<Alert> => of({} as Alert);
 }
 
@@ -99,6 +99,7 @@ describe('AlertsPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         {
           provide: AdminCourseCatalogService,
           useValue: {
@@ -228,7 +229,7 @@ describe('AlertsPageComponent', () => {
       expect(service.alertReloads).toBe(before.alerts + 1);
       expect(service.thresholdReloads).toBe(before.thresholds + 1);
       const root = polled.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-spinner')).toBeNull();
+      expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.textContent).not.toMatch(/Actualizad|segundos|Evaluando/);
     });
 
@@ -239,7 +240,7 @@ describe('AlertsPageComponent', () => {
 
       expect(component.isLoading()).toBe(false);
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-spinner')).toBeNull();
+      expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.querySelector('app-alert-threshold-table')).not.toBeNull();
     });
 
@@ -277,21 +278,39 @@ describe('AlertsPageComponent', () => {
     expect(component.isDeleteModalOpen()).toBe(false);
   });
 
-  it('resolves active alert and displays success feedback', () => {
-    const alert: Alert = {
-      id: 'al-1',
-      thresholdId: 'th-1',
-      indicator: 'FAILURE_RATE',
-      courseId: null,
-      currentValue: 45,
-      status: 'ACTIVE',
-      triggeredAt: '2026-10-07T12:00:00Z',
-      resolvedAt: null,
-      details: null,
-    };
+  it('asks with the kit confirmation and deletes only after confirming', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const remove = vi.spyOn(service, 'deleteThreshold');
+    component.requestDeleteThreshold(service.thresholdsSignal()[0]);
+    fixture.detectChanges();
 
-    component.resolveAlert(alert);
-    expect(component.feedbackSuccess()).toBe('La alerta ha sido marcada como resuelta.');
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-confirm-modal [role="alertdialog"]',
+    );
+    expect(dialog?.textContent).toContain('Confirmar eliminación');
+    expect(remove).not.toHaveBeenCalled();
+
+    Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Eliminar umbral')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(component.isDeleteModalOpen()).toBe(false);
+  });
+
+  it('alertsTab_activeAlert_offersNoManualResolution', () => {
+    // GIVEN
+    component.activeTab.set('alerts');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: resolving by hand was dropped (project audit); the backend closes alerts on its own
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('app-active-alerts-list');
+    expect(panel).not.toBeNull();
+    expect(panel?.textContent).not.toContain('Marcar como resuelta');
+    expect('resolveAlert' in component).toBe(false);
   });
 
   it('saveThreshold_duplicateConflict409_displaysConflictErrorMessageAndKeepsPanelOpen', () => {
