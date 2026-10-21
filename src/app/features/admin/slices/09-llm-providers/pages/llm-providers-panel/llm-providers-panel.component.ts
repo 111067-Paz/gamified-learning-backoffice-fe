@@ -47,6 +47,7 @@ import {
   ProviderDrawerMode,
 } from '../../ui/llm-provider-drawer/llm-provider-drawer.component';
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
 /** Open overlay: a drawer (add, edit, rotate) or the remove confirmation. */
 type Overlay =
@@ -56,7 +57,7 @@ type Overlay =
 const VIEW_KEY = 'tpi.view.admin.llmProviders';
 /** Providers per page, so the screen fits without much scrolling: cards are taller than rows. */
 const CARDS_PAGE_SIZE = 6;
-const LIST_PAGE_SIZE = 8;
+const LIST_PAGE_SIZE = 10;
 
 function savedView(): ViewMode {
   try {
@@ -110,6 +111,7 @@ const PANEL_COPY: Readonly<
 @Component({
   selector: 'app-llm-providers-panel',
   imports: [
+    AnnouncePaginationDirective,
     GenericButton,
     GenericEmptyState,
     GenericPagination,
