@@ -19,23 +19,26 @@
     }
   </header>
 
-  <!-- The course is picked in the page, not in a card of its own: it is one field. -->
-  <app-teacher-panel-course-form
-    [courseId]="course()"
-    (courseSelected)="onCourseSelected($event)"
-  />
+  <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
+  <div class="course-selection-bar">
+    <app-teacher-panel-course-form
+      class="course-picker-control"
+      [courseId]="course()"
+      (courseSelected)="onCourseSelected($event)"
+    />
 
-  @if (courseHeading(); as heading) {
-    <!-- The course by its name; when no name could be read it says so, never the identifier. -->
-    <div class="course-heading">
-      <generic-title [level]="3">{{ heading.name }}</generic-title>
-      <p class="course-detail">{{ heading.detail }}</p>
-    </div>
-  }
+    @if (courseHeading(); as heading) {
+      <!-- The course by its name; when no name could be read it says so, never the identifier. -->
+      <div class="course-heading">
+        <generic-title [level]="3">{{ heading.name }}</generic-title>
+        <p class="course-detail">{{ heading.detail }}</p>
+      </div>
+    }
+  </div>
 
   @if (!course()) {
     <generic-empty-state
-      title="Elegí un curso"
+      [title]="'Elegí un curso'"
       description="Elegí un curso de la lista para ver el panel de sus alumnos."
     />
   } @else if (panelResource.isLoading() && !panel()) {
@@ -43,7 +46,7 @@
   } @else if (failure(); as problem) {
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
          dark theme, so the message carries its own bold heading instead. -->
-    <generic-callout tone="danger" title="">
+    <generic-callout tone="danger" [title]="''">
       <p role="alert">
         <strong>{{ problem.title }}.</strong>
         {{ problem.message }}
@@ -58,7 +61,7 @@
       <generic-callout
         class="refresh-note"
         tone="warning"
-        title="No se pudo actualizar el panel"
+        [title]="'No se pudo actualizar el panel'"
         [live]="false"
       >
         <p>Se muestran los últimos datos.</p>
@@ -77,7 +80,7 @@
     />
 
     @if (directoryUnavailable()) {
-      <generic-callout class="names-warning" tone="warning" title="Alumnos sin nombre">
+      <generic-callout class="names-warning" tone="warning" [title]="'Alumnos sin nombre'">
         <p>
           No se pudo leer el directorio de usuarios, así que los alumnos se muestran por su
           identificador.
@@ -88,7 +91,7 @@
 
     @if (data.students.length === 0) {
       <generic-empty-state
-        title="Sin alumnos con datos"
+        [title]="'Sin alumnos con datos'"
         description="Todavía no hay alumnos con actividad registrada en este curso."
       />
     } @else {
@@ -108,17 +111,21 @@
             (valueChange)="search.set($event)"
           />
           <app-teacher-panel-filter-menu
-            title="Riesgo"
+            label="Riesgo"
             [options]="filterItems()"
             [selected]="filter()"
             (chosen)="onRiskFilterChange($event)"
           />
           <app-teacher-panel-filter-menu
-            title="Evolución"
+            label="Evolución"
             [options]="trendItems()"
             [selected]="trendFilter()"
             (chosen)="onTrendFilterChange($event)"
           />
+          <generic-button variant="secondary" size="sm" type="button" (click)="openComparator()">
+            <generic-icon name="users" tone="primary" />
+            Comparar alumnos
+          </generic-button>
         </div>
       </div>
 
@@ -132,7 +139,7 @@
       @if (rows().length === 0) {
         @if (searching()) {
           <generic-empty-state
-            title="Ningún alumno coincide con la búsqueda"
+            [title]="'Ningún alumno coincide con la búsqueda'"
             [description]="
               searchPending()
                 ? 'Todavía se están cargando los nombres de los alumnos.'
@@ -141,27 +148,98 @@
           />
         } @else {
           <generic-empty-state
-            title="Ningún alumno con esos filtros"
+            [title]="'Ningún alumno con esos filtros'"
             description="Elegí otras opciones o volvé a ver a todos los alumnos."
           />
         }
       } @else {
         <generic-table
-          [columns]="columns"
+          [columns]="columns()"
           [rows]="tableRows()"
           [actions]="actions"
           [pageSize]="pageSize"
           [searchable]="false"
+          [caption]="'admin.teacherPanel.tableCaption' | t"
           (actionClick)="onTableAction($event)"
-        />
+        >
+          <ng-template genericTableCell="challenges" let-row>
+            @if (studentRow(row); as student) {
+              <div class="table-challenges-cell">
+                <generic-progress
+                  size="sm"
+                  [value]="student.passed"
+                  [max]="student.progressMax"
+                  [tone]="student.progressTone"
+                  [label]="
+                    'admin.teacherPanel.attemptsPassedRatio'
+                      | t: { passed: student.passed, total: student.attempts }
+                  "
+                  [showPercent]="true"
+                />
+              </div>
+            } @else {
+              {{ row['challenges'] }}
+            }
+          </ng-template>
+
+          <ng-template genericTableCell="status" let-row>
+            @if (studentRow(row); as student) {
+              <generic-badge [tone]="student.riskTone" size="sm">
+                {{ student.riskWords }}
+              </generic-badge>
+            } @else {
+              {{ row['status'] }}
+            }
+          </ng-template>
+
+          <ng-template genericTableCell="gamification" let-row>
+            @if (studentRow(row); as student) {
+              <div class="table-gamification-cell">
+                @if (student.level !== null) {
+                  <generic-level-badge [level]="student.level!" size="sm" />
+                }
+                @if (student.lives !== null && student.maxLives !== null) {
+                  <div
+                    class="table-lives"
+                    [attr.aria-label]="student.lives + ' de ' + student.maxLives + ' vidas'"
+                  >
+                    @for (heart of student.livesHearts; track $index) {
+                      <generic-icon
+                        [name]="heart.filled ? 'heart' : 'heart-empty'"
+                        [size]="14"
+                        class="table-heart"
+                        [class.empty]="!heart.filled"
+                      />
+                    }
+                  </div>
+                }
+                @if (student.coins !== null) {
+                  <generic-coin-counter [count]="student.coins!" size="sm" />
+                }
+                @if (
+                  student.level === null &&
+                  (student.lives === null || student.maxLives === null) &&
+                  student.coins === null
+                ) {
+                  <span class="muted">—</span>
+                }
+              </div>
+            } @else {
+              {{ row['gamification'] }}
+            }
+          </ng-template>
+        </generic-table>
       }
     }
   }
 
   <app-teacher-panel-student-detail
     [row]="selectedRow()"
+    [sendingNotice]="remindSending()"
+    [noticeSent]="inlineNoticeSent()"
     (closed)="closeDetail()"
     (remind)="openRemindModal($event)"
+    (sendNotice)="onInlineSendNotice($event)"
   />
 
   <app-manual-notice-modal
@@ -170,6 +248,13 @@
     [sending]="remindSending()"
     (closed)="closeRemindModal()"
     (confirmed)="confirmRemindNotice($event)"
+  />
+
+  <app-teacher-panel-student-comparator
+    [open]="comparatorOpen()"
+    [students]="rows()"
+    [initialStudentId]="selectedStudentId()"
+    (closed)="closeComparator()"
   />
 
   <p class="visually-hidden" aria-live="polite">{{ status() }}</p>
