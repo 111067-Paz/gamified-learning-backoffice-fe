@@ -18,7 +18,9 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDropdown,
   GenericEmptyState,
+  GenericFilterChips,
   GenericMenuItem,
   GenericPagination,
   GenericSearchField,
@@ -28,13 +30,11 @@ import {
 } from '@platform/ui-kit';
 
 import { API } from '../../../../core/config/api.config';
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
-import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { AdminUser } from '../../data-access/admin-users.model';
-import { MultiSelectDropdownComponent } from '../../ui/multi-select-dropdown/multi-select-dropdown.component';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
   UserDeleteDialogComponent,
@@ -47,10 +47,9 @@ const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
  *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
 export const SEARCH_DEBOUNCE_MS = 350;
 /** Fixed page size: the paginator lets the ADMIN flip pages but not change the row count.
- *  8 rows fit the screen next to the toolbar without scrolling, so the pagination below the
- *  list stays visible in the viewport. */
-const DEFAULT_PAGE_SIZE = 8;
-const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
+ *  10 rows per page, the same default as every other Backoffice table. */
+const DEFAULT_PAGE_SIZE = 10;
+const SKELETON_ROWS: readonly number[] = Array.from({ length: DEFAULT_PAGE_SIZE }, (_, i) => i);
 
 type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
 type SortDir = 'asc' | 'desc';
@@ -89,14 +88,12 @@ const STATUS_META: Record<string, StatusMeta> = {
 };
 
 const PROFILE_ITEM: GenericMenuItem = { id: 'profile', label: 'Ver perfil' };
-
-/** Constant arrays: a new one per change detection pass would re-render the dropdown every time. */
+const ROLE_ITEM: GenericMenuItem = { id: 'role', label: 'Cambiar rol' };
+const DEACTIVATE_ITEM: GenericMenuItem = { id: 'delete', label: 'Eliminar', danger: true };
 const VIEW_MENU: GenericMenuItem[] = [PROFILE_ITEM];
-const EDIT_MENU: GenericMenuItem[] = [
-  PROFILE_ITEM,
-  { id: 'role', label: 'Cambiar rol' },
-  { id: 'delete', label: 'Eliminar', danger: true },
-];
+const ROLE_MENU: GenericMenuItem[] = [PROFILE_ITEM, ROLE_ITEM];
+const DEACTIVATE_MENU: GenericMenuItem[] = [PROFILE_ITEM, DEACTIVATE_ITEM];
+const EDIT_MENU: GenericMenuItem[] = [PROFILE_ITEM, ROLE_ITEM, DEACTIVATE_ITEM];
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
@@ -121,8 +118,8 @@ function statusValues(raw: string | undefined): string[] {
 /**
  * Users directory of the Backoffice. Lists every platform account with its role and status,
  * lets the ADMIN filter by role and status (multi-select) and sort by user, email, creation
- * date, role or status. Pagination is fixed at 8 rows: the pager lets the ADMIN flip pages
- * but not change how many rows it shows.
+ * date, role or status. Pagination is fixed at 10 rows: the pager shows up once there are more
+ * and lets the ADMIN flip pages but not change how many rows it shows.
  */
 @Component({
   selector: 'app-users-list-page',
@@ -132,20 +129,21 @@ function statusValues(raw: string | undefined): string[] {
     NgTemplateOutlet,
     RouterLink,
     RoleLabelPipe,
-    MultiSelectDropdownComponent,
     GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    RowActionsMenuComponent,
+    GenericDropdown,
     UserDeleteDialogComponent,
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,
+    GenericFilterChips,
     GenericPagination,
     GenericSearchField,
     GenericSkeleton,
     GenericTitle,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users-list-page.component.html',
@@ -287,19 +285,13 @@ export class UsersListPageComponent {
     return Math.min(this.pageIndex(), last);
   });
 
-  /** First and last row number of the current page, for the "Mostrando 1–10 de 33" line. */
-  protected readonly rangeFrom = computed(() => this.visiblePageIndex() * DEFAULT_PAGE_SIZE + 1);
-  protected readonly rangeTo = computed(() =>
-    Math.min((this.visiblePageIndex() + 1) * DEFAULT_PAGE_SIZE, this.filtered().length),
-  );
-
   protected readonly pageRows = computed(() => {
     const start = this.visiblePageIndex() * DEFAULT_PAGE_SIZE;
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
-  /** The pagination stays visible with any result set, so its position never changes. */
-  protected readonly showPager = computed(() => this.filtered().length > 0);
+  /** The pagination only shows up when the results do not fit in one page. */
+  protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelPendingSearch());
@@ -319,9 +311,14 @@ export class UsersListPageComponent {
     return STATUS_META[status] ?? { label: status, tone: 'neutral', appearance: 'outline' };
   }
 
-  /** Everyone can open a profile; changing a role or deleting needs the right over that account. */
+  /** Each account action appears only when the current permission allows that specific change. */
   protected menuFor(user: AdminUser): GenericMenuItem[] {
-    return this.perms.canEditUser(user) ? EDIT_MENU : VIEW_MENU;
+    const canChangeRole = this.perms.canChangeUserRole(user);
+    const canDeactivate = this.perms.canDeactivateUser(user);
+    if (canChangeRole && canDeactivate) return EDIT_MENU;
+    if (canChangeRole) return ROLE_MENU;
+    if (canDeactivate) return DEACTIVATE_MENU;
+    return VIEW_MENU;
   }
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
@@ -370,9 +367,11 @@ export class UsersListPageComponent {
     if (item.id === 'profile') {
       void this.router.navigate(['/profile/public', user.id]);
     } else if (item.id === 'role') {
+      if (!this.perms.canChangeUserRole(user)) return;
       this.creating.set(false);
       this.roleUser.set(user);
     } else if (item.id === 'delete') {
+      if (!this.perms.canDeactivateUser(user)) return;
       this.deleteTarget.set({
         id: user.id,
         email: user.email,
