@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -17,6 +18,10 @@ import {
   blockStateOf,
 } from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
+import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
+
+@Component({ selector: 'app-manager-home', template: 'Resumen de gestor' })
+class ManagerHomeStub {}
 
 /** Marks an endpoint that answers with an error. */
 const FAIL = Symbol('fail');
@@ -78,11 +83,11 @@ const HEALTHY: Responses = {
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
   [AUDIT]: {
     items: [
-      { eventId: 'e1', eventType: 'PARAMETER_CONFIRMED', occurredAt: '2026-10-09T10:42:00Z' },
-      { eventId: 'e2', eventType: 'MODEL_RETIRED', occurredAt: '2026-10-09T09:15:00Z' },
+      { event_id: 'e1', event_type: 'PARAMETER_CONFIRMED', occurred_at: '2026-10-09T10:42:00Z' },
+      { event_id: 'e2', event_type: 'MODEL_RETIRED', occurred_at: '2026-10-09T09:15:00Z' },
     ],
     total: 2,
-    nextOffset: null,
+    next_offset: null,
   },
   [panelOf('C-1')]: panel('C-1', 6, 12, 102),
   [panelOf('C-2')]: panel('C-2', 1, 2, 30),
@@ -107,6 +112,10 @@ describe('AdminDashboardHomeComponent', () => {
           useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
         },
       ],
+    });
+    TestBed.overrideComponent(AdminDashboardHomeComponent, {
+      remove: { imports: [ManagerHomeComponent] },
+      add: { imports: [ManagerHomeStub] },
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
@@ -308,21 +317,25 @@ describe('AdminDashboardHomeComponent', () => {
         [AUDIT]: {
           items: [
             {
-              eventId: 'p1',
-              eventType: 'PARAMETER_CHANGED',
-              occurredAt: '2026-10-09T10:42:00Z',
-              payload: { paramKey: 'PAR-01' },
+              event_id: 'p1',
+              event_type: 'PARAMETER_CHANGED',
+              occurred_at: '2026-10-09T10:42:00Z',
+              payload: { param_key: 'PAR-01' },
             },
             {
-              eventId: 'p2',
-              eventType: 'PARAMETER_CONFIRMED',
-              occurredAt: '2026-10-09T10:30:00Z',
+              event_id: 'p2',
+              event_type: 'PARAMETER_CONFIRMED',
+              occurred_at: '2026-10-09T10:30:00Z',
               payload: { resource: 'PAR-13' },
             },
-            { eventId: 'p3', eventType: 'PARAMETER_CHANGED', occurredAt: '2026-10-09T10:00:00Z' },
+            {
+              event_id: 'p3',
+              event_type: 'PARAMETER_CHANGED',
+              occurred_at: '2026-10-09T10:00:00Z',
+            },
           ],
           total: 3,
-          nextOffset: null,
+          next_offset: null,
         },
       });
 
@@ -572,14 +585,9 @@ describe('AdminDashboardHomeComponent', () => {
   });
 
   describe('for a GESTOR', () => {
-    it('shows only the links to the accounts, and asks the backend for nothing', () => {
+    it('mounts the gestor home without loading ADMIN-only metrics', () => {
       create(['manageUsers', 'manageWhitelist']);
-
-      expect(
-        Array.from(host().querySelectorAll('.quick-links a')).map(link =>
-          link.getAttribute('href'),
-        ),
-      ).toEqual(['/admin/users', '/admin/whitelist']);
+      expect(host().querySelector('app-manager-home')).not.toBeNull();
       expect(host().querySelector('a.stat')).toBeNull();
       http.expectNone(() => true);
     });

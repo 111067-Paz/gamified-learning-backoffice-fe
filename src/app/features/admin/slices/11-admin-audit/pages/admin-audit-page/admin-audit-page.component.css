@@ -8,7 +8,7 @@
 .admin-audit-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--page-gap);
 }
 
 .visually-hidden {
@@ -23,24 +23,38 @@
   border: 0;
 }
 
-/* The loading skeleton takes the same full-page height as the loaded table (header + 8 rows,
+/* The loading skeleton takes the same full-page height as the loaded table (header + 10 rows,
    see AdminAuditTableComponent), so nothing jumps when the records arrive. */
 .table-card {
   --audit-row-height: 2.75rem;
 
-  min-height: calc(9 * var(--audit-row-height) + 2px);
+  min-height: calc(11 * var(--audit-row-height) + 2px);
 }
 
-.table-card tr {
-  height: var(--audit-row-height);
+/* The same four columns as the loaded table, so the layout does not move when the rows arrive. */
+.skeleton-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: center;
+  min-height: var(--audit-row-height);
+  padding-inline: var(--space-3);
 }
 
-.table-scroll {
-  overflow-x: auto;
+.skeleton-head {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
 }
 
 .detail {
   margin: 0.25rem 0 0.75rem;
   color: var(--tpi-text-secondary, #94a3b8);
   font-size: 0.875rem;
+}
+
+/* A plain block: the pager measures its own box to choose its layout, and a grid or flex parent
+   that shrinks it to its content makes it stack the page numbers vertically. */
+.pager-row {
+  display: block;
 }
