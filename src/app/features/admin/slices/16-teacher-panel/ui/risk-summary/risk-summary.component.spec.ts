@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { GenericStat } from '@platform/ui-kit';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { RiskLevel } from '../../../../data-access/reports.models';
 import { TeacherPanelRiskSummaryComponent } from './risk-summary.component';
 
@@ -12,6 +13,7 @@ describe('TeacherPanelRiskSummaryComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherPanelRiskSummaryComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(TeacherPanelRiskSummaryComponent);
   });
