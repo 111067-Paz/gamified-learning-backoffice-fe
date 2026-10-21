@@ -45,8 +45,11 @@ describe('UserRolePageComponent', () => {
   let changeRoleResult: Observable<AdminUser>;
   let successes: string[];
   let navigateByUrl: ReturnType<typeof vi.fn>;
+  /** The roles the stubbed PermissionsService lets the signed-in person assign. */
+  let assignableRoles: Role[];
 
   beforeEach(async () => {
+    assignableRoles = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
     changeRoleCalls = [];
     changeRoleResult = of(USER);
     successes = [];
@@ -67,7 +70,7 @@ describe('UserRolePageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            assignableRoles: (): Role[] => ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
+            assignableRoles: (): Role[] => assignableRoles,
           },
         },
         {
@@ -105,12 +108,16 @@ describe('UserRolePageComponent', () => {
     return button!;
   }
 
-  function roleChip(role: Role): HTMLButtonElement {
-    return buttonByLabel(ROLE_LABELS[role]);
+  function roleRadio(role: Role): HTMLInputElement {
+    const radio = Array.from(
+      compiled.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ).find(item => item.closest('label')?.textContent?.trim() === ROLE_LABELS[role]);
+    expect(radio).toBeDefined();
+    return radio!;
   }
 
   function select(role: Role): void {
-    roleChip(role).click();
+    roleRadio(role).click();
     fixture.detectChanges();
   }
 
@@ -118,6 +125,22 @@ describe('UserRolePageComponent', () => {
     buttonByLabel('Guardar rol').click();
     fixture.detectChanges();
   }
+
+  it('offers the ADMIN role to an ADMIN', () => {
+    expect(roleRadio('ADMIN')).toBeDefined();
+  });
+
+  it('does not offer the ADMIN role to a GESTOR', () => {
+    assignableRoles = ['STUDENT', 'PROFESSOR', 'GESTOR'];
+    const gestorView = TestBed.createComponent(UserRolePageComponent);
+    gestorView.componentRef.setInput('id', 'u-1');
+    gestorView.detectChanges();
+    const labels = Array.from(
+      (gestorView.nativeElement as HTMLElement).querySelectorAll('input[type="radio"]'),
+    ).map(radio => radio.closest('label')?.textContent?.trim());
+
+    expect(labels).toEqual([ROLE_LABELS.STUDENT, ROLE_LABELS.PROFESSOR, ROLE_LABELS.GESTOR]);
+  });
 
   it('disables submit until exactly one role is chosen', () => {
     expect(buttonByLabel('Guardar rol').disabled).toBe(true);
@@ -144,65 +167,31 @@ describe('UserRolePageComponent', () => {
     select('GESTOR');
     select('PROFESSOR');
 
-    expect(roleChip('PROFESSOR').classList.contains('selected')).toBe(true);
-    expect(roleChip('GESTOR').classList.contains('selected')).toBe(false);
+    expect(roleRadio('PROFESSOR').checked).toBe(true);
+    expect(roleRadio('GESTOR').checked).toBe(false);
 
     submit();
 
     expect(changeRoleCalls).toEqual([{ id: 'u-1', body: { role: 'PROFESSOR' } }]);
   });
 
-  it('exposes the exclusive role selection as an accessible radio group', () => {
-    const group = compiled.querySelector('[role="radiogroup"]');
-    const radios = Array.from(compiled.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+  it('exposes the exclusive role selection as a named group of native radios', () => {
+    const group = compiled.querySelector('generic-radio-group fieldset');
+    const radios = Array.from(compiled.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
 
-    expect(group?.getAttribute('aria-labelledby')).toBe('role-label-u-1');
+    expect(group?.querySelector('legend')?.textContent).toContain(
+      'Elegí el nuevo rol para este usuario.',
+    );
     expect(radios).toHaveLength(4);
-    expect(radios.map(radio => radio.getAttribute('aria-checked'))).toEqual([
-      'false',
-      'false',
-      'false',
-      'false',
-    ]);
+    // One shared name: the browser moves the selection with the arrow keys.
+    expect(new Set(radios.map(radio => radio.name))).toEqual(new Set(['user-role-u-1']));
+    expect(radios.map(radio => radio.checked)).toEqual([false, false, false, false]);
 
     select('GESTOR');
     select('PROFESSOR');
 
-    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('true');
-    expect(roleChip('GESTOR').getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('moves radio selection and focus with arrow keys', () => {
-    const student = roleChip('STUDENT');
-    student.focus();
-    student.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(roleChip('PROFESSOR'));
-    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('true');
-    expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('jumps radio selection and focus to the last role with End', () => {
-    const professor = roleChip('PROFESSOR');
-    professor.focus();
-    professor.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(roleChip('ADMIN'));
-    expect(roleChip('ADMIN').getAttribute('aria-checked')).toBe('true');
-    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('jumps radio selection and focus to the first role with Home', () => {
-    const admin = roleChip('ADMIN');
-    admin.focus();
-    admin.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(roleChip('STUDENT'));
-    expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('true');
-    expect(roleChip('ADMIN').getAttribute('aria-checked')).toBe('false');
+    expect(roleRadio('PROFESSOR').checked).toBe(true);
+    expect(roleRadio('GESTOR').checked).toBe(false);
   });
 
   it('shows the last-admin message and does not leave the page', () => {
