@@ -13,6 +13,7 @@ import { GenericStat } from '@platform/ui-kit';
   template: `
     <generic-stat [label]="label()" [value]="value()" [hint]="hint()" />
   `,
+  styleUrl: './kpi-stat-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KpiStatCardComponent {

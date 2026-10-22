@@ -232,18 +232,33 @@ describe('ReportBuilderPageComponent', () => {
     expect(text()).toContain('Reportes dinámicos');
   });
 
-  it('render_catalogLoading_showsTheSpinner', async () => {
+  it('render_catalogFirstLoad_showsTheSkeleton', async () => {
     // GIVEN
     await render(true);
 
-    // WHEN
+    // WHEN: the catalog has not arrived yet
+    service.metrics.value.set(undefined);
     service.metrics.isLoading.set(true);
     fixture.detectChanges();
 
-    // THEN: the spinner replaces the form until the catalog arrives
+    // THEN: a skeleton replaces the form until the catalog arrives
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('generic-spinner')).not.toBeNull();
+    expect(element.querySelector('generic-skeleton')).not.toBeNull();
     expect(element.querySelector('app-report-config-form')).toBeNull();
+  });
+
+  it('render_catalogReload_keepsTheForm', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN: the catalog loads again while the previous one is on screen
+    service.metrics.isLoading.set(true);
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('generic-skeleton')).toBeNull();
+    expect(element.querySelector('app-report-config-form')).not.toBeNull();
   });
 
   it('render_catalogFailed_offersARetry', async () => {
@@ -286,7 +301,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: CONFIG,
       page: 0,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -303,7 +318,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: CONFIG,
       page: 3,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -426,7 +441,7 @@ describe('ReportBuilderPageComponent', () => {
       templateId: null,
       config: { ...CONFIG, groupBy: ['WEEK'] },
       page: 0,
-      size: 50,
+      size: 20,
     });
   });
 
@@ -689,7 +704,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     // THEN
     const run = http.expectOne(RUN_URL);
     expect(run.request.method).toBe('POST');
-    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 50 });
+    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 20 });
     run.flush(RESPONSE);
     await settle();
     expect(element().querySelector('app-report-results')).not.toBeNull();
@@ -729,10 +744,10 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
 
     // THEN
     const nextPage = http.expectOne(RUN_URL);
-    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 50 });
+    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 20 });
     nextPage.flush({ ...RESPONSE, page: 1, totalElements: 120 });
     await settle();
-    expect(text()).toContain('Página 2 de 3');
+    expect(text()).toContain('Mostrando 51–100 de 120 filas');
   });
 
   it('run_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {
