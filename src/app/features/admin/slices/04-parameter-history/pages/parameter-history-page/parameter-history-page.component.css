@@ -5,24 +5,18 @@
 .history-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  padding: 1.5rem;
+  gap: var(--page-gap);
 }
 
-.context {
-  margin: 0.25rem 0 0;
-  max-width: 64ch;
-  color: var(--tpi-text-secondary);
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .loading-state {
-  display: flex;
-  justify-content: center;
-  padding: 3rem 0;
-}
-
-.retry-btn {
-  margin-top: 0.5rem;
+  display: block;
 }
 
 .versions-scroll {
