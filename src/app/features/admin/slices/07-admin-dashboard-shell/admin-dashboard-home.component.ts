@@ -40,6 +40,7 @@ import { buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
+import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
 
 /** How a block of the overview is doing: its own request decides, so one failure hides nothing else. */
 export type BlockState = 'loading' | 'error' | 'ready';
@@ -137,6 +138,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericSkeleton,
     GenericStat,
     AttentionQueueComponent,
+    ManagerHomeComponent,
     TPipe,
   ],
   templateUrl: './admin-dashboard-home.component.html',
@@ -153,6 +155,8 @@ export class AdminDashboardHomeComponent {
 
   /** Whether the health blocks apply: their endpoints answer 403 to anyone but an ADMIN. */
   readonly isAdmin = this.permissions.can('editGlobalConfig');
+  /** Administrative audit is available only on the platform, without organization context. */
+  readonly canReadPlatformAudit = this.permissions.can('readPlatformAccess');
   readonly canManageUsers = this.permissions.can('manageUsers');
   readonly canManageWhitelist = this.permissions.can('manageWhitelist');
 
@@ -202,7 +206,7 @@ export class AdminDashboardHomeComponent {
     ? inject(TeacherPanelService).panelResource(() => this.selectedCourse() ?? undefined)
     : undefined;
 
-  private readonly audit = this.isAdmin
+  private readonly audit = this.canReadPlatformAudit
     ? inject(AdminAuditService).auditResource(() => ({ filters: EMPTY_AUDIT_FILTERS, offset: 0 }))
     : undefined;
 
