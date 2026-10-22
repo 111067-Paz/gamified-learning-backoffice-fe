@@ -3,13 +3,15 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
   GenericTitle,
 } from '@platform/ui-kit';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   CalibrationNotice,
   describeCalibrationError,
@@ -21,6 +23,7 @@ import {
   toProfileEntries,
 } from '../../data-access/calibration-profile.models';
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
+import { GOLDEN_SET_PROFILE_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Institutional calibration profile page (S12, HU06): the ADMIN reads the golden set
@@ -32,10 +35,12 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
+    HelpHintComponent,
     RouterLink,
     TPipe,
   ],
@@ -46,6 +51,9 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
 export class GoldenSetProfilePageComponent {
   private readonly service = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
+
+  /** Help of the heading of the page. */
+  protected readonly help = GOLDEN_SET_PROFILE_HELP_TOPICS;
 
   /** Reactive query of the profile (raw free object; undefined while loading). */
   readonly profile = this.service.profileResource();
