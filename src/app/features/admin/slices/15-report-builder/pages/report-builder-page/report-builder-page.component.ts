@@ -17,11 +17,13 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericSpinner,
+  GenericSkeleton,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
 } from '@platform/ui-kit';
 
+import { TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -63,9 +65,11 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
     GenericTitle,
     GenericEmptyState,
     GenericSpinner,
+    GenericSkeleton,
     ReportConfigFormComponent,
     ReportExportSectionComponent,
     ReportResultsComponent,
+    TPipe,
   ],
   templateUrl: './report-builder-page.component.html',
   styleUrl: './report-builder-page.component.css',
