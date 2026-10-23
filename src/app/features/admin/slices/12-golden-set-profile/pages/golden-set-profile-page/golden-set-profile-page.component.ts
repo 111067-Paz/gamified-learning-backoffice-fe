@@ -3,13 +3,18 @@ import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
+  GenericCard,
+  GenericDataItem,
+  GenericDataList,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
   GenericTitle,
 } from '@platform/ui-kit';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   CalibrationNotice,
   describeCalibrationError,
@@ -21,6 +26,7 @@ import {
   toProfileEntries,
 } from '../../data-access/calibration-profile.models';
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
+import { GOLDEN_SET_PROFILE_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Institutional calibration profile page (S12, HU06): the ADMIN reads the golden set
@@ -32,10 +38,14 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
+    GenericCard,
+    GenericDataList,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     GenericTitle,
+    HelpHintComponent,
     RouterLink,
     TPipe,
   ],
@@ -47,6 +57,9 @@ export class GoldenSetProfilePageComponent {
   private readonly service = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
 
+  /** Help of the heading of the page. */
+  protected readonly help = GOLDEN_SET_PROFILE_HELP_TOPICS;
+
   /** Reactive query of the profile (raw free object; undefined while loading). */
   readonly profile = this.service.profileResource();
 
@@ -54,6 +67,12 @@ export class GoldenSetProfilePageComponent {
   readonly entries = computed<ProfileEntry[]>(() =>
     this.profile.error() ? [] : toProfileEntries(this.profile.value()),
   );
+
+  /** The profile lines as label–value pairs, with each field named in the active language. */
+  readonly profileItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    return this.entries().map(entry => ({ label: this.labelOf(entry.key), value: entry.value }));
+  });
 
   /** What to tell the ADMIN when the profile query failed; null while it did not. */
   readonly failure = computed<CalibrationNotice | null>(() => {
