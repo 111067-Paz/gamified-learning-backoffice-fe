@@ -13,12 +13,23 @@ import { catchError, of } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OtpInput } from '../../ui/otp-input/otp-input';
 import { GenericButton, GenericInput, GenericModal } from '@platform/ui-kit';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { ErrorCopy, userFacingErrorMessage } from '../../data-access/user-facing-error';
 
 type Step = 'confirm' | 'code';
+
+const DELETE_ERROR_COPY: ErrorCopy = {
+  bySlug: {
+    'invalid-code': 'El código de verificación es incorrecto o venció.',
+    'last-admin': 'No se puede eliminar al último administrador.',
+    'user-not-found': 'Ese usuario ya no existe. Actualizá la lista.',
+  },
+  fallback: 'No pudimos eliminar el usuario. Probá de nuevo.',
+};
 
 /** Account the dialog deletes. */
 export interface UserDeleteTarget {
@@ -95,10 +106,19 @@ export class UserDeleteDialogComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.authService
-      .login({ email: adminEmail, password: this.confirmForm.controls.password.value })
+      .login({
+        email: adminEmail,
+        password: this.confirmForm.controls.password.value,
+        forceChallenge: true,
+      })
       .subscribe({
-        next: () => {
+        next: response => {
           this.loading.set(false);
+          // A session instead of a challenge means no code was sent: never ask for one.
+          if (!isLoginChallenge(response)) {
+            this.errorMessage.set('No pudimos enviar el código de verificación.');
+            return;
+          }
           this.step.set('code');
         },
         error: (error: unknown) => {
@@ -132,15 +152,7 @@ export class UserDeleteDialogComponent {
         },
         error: (error: unknown) => {
           this.loading.set(false);
-          if (error instanceof ApiError && error.slug === 'invalid-code') {
-            this.errorMessage.set('El código de verificación es incorrecto o venció.');
-          } else if (error instanceof ApiError && error.slug === 'last-admin') {
-            this.errorMessage.set('No se puede eliminar al último administrador.');
-          } else if (error instanceof ApiError) {
-            this.errorMessage.set(error.message);
-          } else {
-            this.errorMessage.set('No pudimos eliminar el usuario. Probá de nuevo.');
-          }
+          this.errorMessage.set(userFacingErrorMessage(error, DELETE_ERROR_COPY));
         },
       });
   }
