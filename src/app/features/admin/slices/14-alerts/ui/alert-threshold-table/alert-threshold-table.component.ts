@@ -2,43 +2,39 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import {
   GenericBadge,
+  GenericButton,
   GenericEmptyState,
-  GenericMenuItem,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
 } from '@platform/ui-kit';
 
+import { TPipe } from '../../../../../../core/i18n';
 import {
   ALERT_INDICATOR_LABELS,
   ALERT_INDICATOR_UNITS,
   AlertThreshold,
 } from '../../data-access/alerts.models';
-import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
 
 /** Said of a course whose name nobody could read, instead of showing a piece of its id. */
 const UNNAMED_COURSE = 'Curso sin nombre';
 
-/** Actions of every row, in the three-dots menu; a constant so the menu is not rebuilt each pass. */
-const ROW_ACTIONS: GenericMenuItem[] = [
+/** Actions of every row, in the table's three-dots menu; a constant so it is not rebuilt each pass. */
+const ROW_ACTIONS: GenericTableAction[] = [
   { id: 'edit', label: 'Editar' },
   { id: 'delete', label: 'Eliminar', danger: true },
 ];
 
 /**
  * Presentational component rendering the list/table of configurable alert thresholds.
+ * Shows 10 rows per page with built-in horizontal pagination and resilient row tracking.
  */
 @Component({
   selector: 'app-alert-threshold-table',
   standalone: true,
-  imports: [
-    GenericBadge,
-    GenericEmptyState,
-    GenericTable,
-    GenericTableCell,
-    RowActionsMenuComponent,
-  ],
+  imports: [GenericBadge, GenericButton, GenericEmptyState, GenericTable, GenericTableCell, TPipe],
   templateUrl: './alert-threshold-table.component.html',
   styleUrl: './alert-threshold-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +46,9 @@ export class AlertThresholdTableComponent {
   /** Names of the courses by id: a course is shown by its name, never by its id. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
+  /** Emitted when the user requests creating a threshold from the empty state. */
+  readonly create = output<void>();
+
   /** Emitted when the user requests editing a threshold. */
   readonly edit = output<AlertThreshold>();
 
@@ -58,11 +57,10 @@ export class AlertThresholdTableComponent {
 
   /** Columns of the thresholds table. */
   readonly columns: GenericTableColumn[] = [
-    { key: 'indicator', header: 'Indicador' },
-    { key: 'scope', header: 'Alcance (curso)' },
+    { key: 'indicator', header: 'Indicador', sortable: true },
+    { key: 'scope', header: 'Alcance (curso)', sortable: true },
     { key: 'range', header: 'Rango aceptable' },
-    { key: 'status', header: 'Estado' },
-    { key: 'actions', header: 'Acciones', align: 'right', width: '6rem' },
+    { key: 'status', header: 'Estado', sortable: true },
   ];
 
   readonly rowActions = ROW_ACTIONS;
@@ -70,53 +68,43 @@ export class AlertThresholdTableComponent {
   /**
    * Runs the action picked in a row's menu.
    *
-   * @param index position of the threshold in the input list.
-   * @param item the picked menu item.
+   * @param row generic table row containing the threshold id.
+   * @param item the picked menu action.
    */
-  onAction(index: number, item: GenericMenuItem): void {
+  onAction(row: GenericTableRow, item: GenericTableAction): void {
+    const id = row['id'] as string;
+    const threshold =
+      this.thresholds().find(t => t.id === id) ?? this.thresholds()[Number(row['index'])];
+
+    if (!threshold) {
+      return;
+    }
+
     if (item.id === 'edit') {
-      this.onEdit(index);
+      this.edit.emit(threshold);
     } else if (item.id === 'delete') {
-      this.onDelete(index);
+      this.delete.emit(threshold);
     }
   }
 
-  /** Rows of the table: simple values, plus the position of the threshold in the input. */
+  /** Rows of the table: simple values, plus the id and position of the threshold in the input. */
   readonly rows = computed<GenericTableRow[]>(() =>
     this.thresholds().map((threshold, index) => ({
       index,
+      id: threshold.id,
+      indicator: this.getIndicatorLabel(threshold),
       name: this.getIndicatorLabel(threshold),
+      scope: threshold.courseId
+        ? (this.courseNames().get(threshold.courseId) ?? UNNAMED_COURSE)
+        : 'Global (plataforma)',
       course: threshold.courseId
         ? (this.courseNames().get(threshold.courseId) ?? UNNAMED_COURSE)
         : '',
       range: this.formatRange(threshold),
+      status: threshold.enabled ? 'Activo' : 'Deshabilitado',
       enabled: threshold.enabled,
     })),
   );
-
-  /**
-   * Asks to edit the threshold at a row position.
-   *
-   * @param index position of the threshold in the input list.
-   */
-  onEdit(index: unknown): void {
-    const threshold = this.thresholds()[Number(index)];
-    if (threshold) {
-      this.edit.emit(threshold);
-    }
-  }
-
-  /**
-   * Asks to delete the threshold at a row position.
-   *
-   * @param index position of the threshold in the input list.
-   */
-  onDelete(index: unknown): void {
-    const threshold = this.thresholds()[Number(index)];
-    if (threshold) {
-      this.delete.emit(threshold);
-    }
-  }
 
   /**
    * Resolves the Spanish user-facing label for the given indicator.
