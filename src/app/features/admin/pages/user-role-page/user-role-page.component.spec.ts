@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
-import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ErrorTypeSlug,
+  ProblemDetails,
+} from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AdminUser, ChangeRoleRequest } from '../../data-access/admin-users.model';
@@ -105,12 +109,16 @@ describe('UserRolePageComponent', () => {
     return button!;
   }
 
-  function roleChip(role: Role): HTMLButtonElement {
-    return buttonByLabel(ROLE_LABELS[role]);
+  function roleRadio(role: Role): HTMLInputElement {
+    const radio = Array.from(
+      compiled.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ).find(item => item.closest('label')?.textContent?.trim() === ROLE_LABELS[role]);
+    expect(radio).toBeDefined();
+    return radio!;
   }
 
   function select(role: Role): void {
-    roleChip(role).click();
+    roleRadio(role).click();
     fixture.detectChanges();
   }
 
@@ -144,65 +152,31 @@ describe('UserRolePageComponent', () => {
     select('GESTOR');
     select('PROFESSOR');
 
-    expect(roleChip('PROFESSOR').classList.contains('selected')).toBe(true);
-    expect(roleChip('GESTOR').classList.contains('selected')).toBe(false);
+    expect(roleRadio('PROFESSOR').checked).toBe(true);
+    expect(roleRadio('GESTOR').checked).toBe(false);
 
     submit();
 
     expect(changeRoleCalls).toEqual([{ id: 'u-1', body: { role: 'PROFESSOR' } }]);
   });
 
-  it('exposes the exclusive role selection as an accessible radio group', () => {
-    const group = compiled.querySelector('[role="radiogroup"]');
-    const radios = Array.from(compiled.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+  it('exposes the exclusive role selection as a named group of native radios', () => {
+    const group = compiled.querySelector('generic-radio-group fieldset');
+    const radios = Array.from(compiled.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
 
-    expect(group?.getAttribute('aria-labelledby')).toBe('role-label-u-1');
+    expect(group?.querySelector('legend')?.textContent).toContain(
+      'Elegí el nuevo rol para este usuario.',
+    );
     expect(radios).toHaveLength(4);
-    expect(radios.map(radio => radio.getAttribute('aria-checked'))).toEqual([
-      'false',
-      'false',
-      'false',
-      'false',
-    ]);
+    // One shared name: the browser moves the selection with the arrow keys.
+    expect(new Set(radios.map(radio => radio.name))).toEqual(new Set(['user-role-u-1']));
+    expect(radios.map(radio => radio.checked)).toEqual([false, false, false, false]);
 
     select('GESTOR');
     select('PROFESSOR');
 
-    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('true');
-    expect(roleChip('GESTOR').getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('moves radio selection and focus with arrow keys', () => {
-    const student = roleChip('STUDENT');
-    student.focus();
-    student.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(roleChip('PROFESSOR'));
-    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('true');
-    expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('jumps radio selection and focus to the last role with End', () => {
-    const professor = roleChip('PROFESSOR');
-    professor.focus();
-    professor.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(roleChip('ADMIN'));
-    expect(roleChip('ADMIN').getAttribute('aria-checked')).toBe('true');
-    expect(roleChip('PROFESSOR').getAttribute('aria-checked')).toBe('false');
-  });
-
-  it('jumps radio selection and focus to the first role with Home', () => {
-    const admin = roleChip('ADMIN');
-    admin.focus();
-    admin.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(roleChip('STUDENT'));
-    expect(roleChip('STUDENT').getAttribute('aria-checked')).toBe('true');
-    expect(roleChip('ADMIN').getAttribute('aria-checked')).toBe('false');
+    expect(roleRadio('PROFESSOR').checked).toBe(true);
+    expect(roleRadio('GESTOR').checked).toBe(false);
   });
 
   it('shows the last-admin message and does not leave the page', () => {
@@ -216,5 +190,40 @@ describe('UserRolePageComponent', () => {
     );
     expect(successes).toEqual([]);
     expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('never renders the raw backend message of an unexpected error', () => {
+    const detail = 'User 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found';
+    changeRoleResult = throwError(
+      () => new ApiError({ ...LAST_ADMIN_PROBLEM, status: 404, title: 'Not Found', detail }, null),
+    );
+    select('STUDENT');
+
+    submit();
+
+    expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+    expect(compiled.textContent).toContain('No pudimos cambiar el rol. Probá de nuevo.');
+  });
+
+  it('tells the admin when the user no longer exists instead of inviting a retry', () => {
+    changeRoleResult = throwError(
+      () =>
+        new ApiError(
+          {
+            ...LAST_ADMIN_PROBLEM,
+            type: 'https://tpi.utn.frc/errors/user-not-found',
+            status: 404,
+            detail: 'User 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found',
+          },
+          'user-not-found' as ErrorTypeSlug,
+        ),
+    );
+    select('STUDENT');
+
+    submit();
+
+    expect(compiled.textContent).toContain('Ese usuario ya no existe. Actualizá la lista.');
+    expect(compiled.textContent).not.toContain('Probá de nuevo');
+    expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
   });
 });

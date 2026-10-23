@@ -3,6 +3,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import {
   NotificationTrigger,
   UpdateNotificationTriggerRequest,
@@ -36,6 +38,7 @@ class NotificationTriggerServiceStub {
 
   readonly triggersResource = {
     value: this.triggersSignal,
+    hasValue: () => this.triggersSignal() !== undefined,
     isLoading: this.isLoadingSignal,
     error: this.errorSignal,
     status: signal('resolved'),
@@ -56,6 +59,7 @@ class NotificationTriggerServiceStub {
   updatePayload: UpdateNotificationTriggerRequest | undefined;
   shouldFail = false;
   failureCode?: string;
+  failureMessage?: string;
 
   createTrigger(_payload: unknown): Observable<NotificationTrigger> {
     return of({} as NotificationTrigger);
@@ -69,7 +73,7 @@ class NotificationTriggerServiceStub {
     this.updatePayload = payload;
     if (this.shouldFail) {
       return throwError(() => ({
-        error: { code: this.failureCode },
+        error: { code: this.failureCode, message: this.failureMessage },
         status: 400,
       }));
     }
@@ -95,7 +99,10 @@ describe('TriggerCatalogPageComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [TriggerCatalogPageComponent],
-      providers: [{ provide: NotificationTriggerService, useValue: serviceStub }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: NotificationTriggerService, useValue: serviceStub },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TriggerCatalogPageComponent);
@@ -105,28 +112,48 @@ describe('TriggerCatalogPageComponent', () => {
   });
 
   it('renders trigger items when catalog is loaded', () => {
-    const rows = compiled.querySelectorAll('.table-row');
+    const rows = compiled.querySelectorAll('generic-table tbody tr');
     expect(rows.length).toBe(2);
 
     const firstRowText = rows[0]?.textContent ?? '';
     expect(firstRowText).toContain('Nuevo Curso Creado');
-    expect(firstRowText).toContain('CURSO_NUEVO');
-    expect(firstRowText).toContain('TPL_CURSO_V2');
+    expect(firstRowText).not.toContain('CURSO_NUEVO');
+    expect(firstRowText).toContain('Asignada');
     expect(firstRowText).toContain('ACTIVO');
     expect(firstRowText).toContain('Configurable');
 
     const secondRowText = rows[1]?.textContent ?? '';
-    expect(secondRowText).toContain('RANKING_P10_ALERTA');
+    expect(secondRowText).not.toContain('RANKING_P10_ALERTA');
     expect(secondRowText).toContain('INACTIVO');
     expect(secondRowText).toContain('Protegido');
   });
 
-  it('renders loading spinner when resource is loading', () => {
+  it('renders a loading skeleton on the first load', () => {
+    serviceStub.triggersSignal.set(undefined);
     serviceStub.isLoadingSignal.set(true);
     fixture.detectChanges();
 
-    const spinner = compiled.querySelector('.loading-state');
-    expect(spinner).not.toBeNull();
+    const loading = compiled.querySelector('.loading-state');
+    expect(loading?.getAttribute('aria-busy')).toBe('true');
+    expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
+    expect(loading?.textContent).toContain('Cargando catálogo de disparadores...');
+  });
+
+  it('does not show the technical ids of the triggers or their templates', () => {
+    const text = compiled.textContent ?? '';
+
+    expect(text).not.toContain('CURSO_NUEVO');
+    expect(text).not.toContain('RANKING_P10_ALERTA');
+    expect(text).not.toContain('TPL_P10');
+    expect(text).toContain('Asignada');
+  });
+
+  it('keeps the table while the catalog reloads', () => {
+    serviceStub.isLoadingSignal.set(true);
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.loading-state')).toBeNull();
+    expect(compiled.querySelector('tbody tr')).not.toBeNull();
   });
 
   it('renders error callout and calls reload() on retry', () => {
@@ -147,6 +174,19 @@ describe('TriggerCatalogPageComponent', () => {
     const emptyState = compiled.querySelector('.empty-state');
     expect(emptyState).not.toBeNull();
     expect(compiled.textContent).toContain('No hay disparadores configurados');
+  });
+
+  it('projects the create button into the empty state action slot', () => {
+    serviceStub.triggersSignal.set([]);
+    fixture.detectChanges();
+
+    const createButton = compiled.querySelector(
+      'generic-empty-state generic-button[aria-label="Crear el primer disparador del sistema"]',
+    );
+    expect(createButton).not.toBeNull();
+
+    createButton!.querySelector<HTMLButtonElement>('button')!.click();
+    expect(component.activeModal()).toBe('create');
   });
 
   it('sets activeModal to create when onCreateTrigger is called', () => {
@@ -171,7 +211,7 @@ describe('TriggerCatalogPageComponent', () => {
 
   describe('T18 Status Transition & Quick Controls', () => {
     it('renders quick action buttons: Pausar for active and Activar for inactive triggers', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const firstRowActions = rows[0]?.querySelector('.actions-group');
       const secondRowActions = rows[1]?.querySelector('.actions-group');
 
@@ -230,6 +270,19 @@ describe('TriggerCatalogPageComponent', () => {
       expect(serviceStub.reloadCalled).toBe(true);
     });
 
+    it('never shows the raw message of the backend when the status update fails', () => {
+      const trigger = serviceStub.triggersSignal()![0];
+      serviceStub.shouldFail = true;
+      serviceStub.failureCode = 'UNEXPECTED';
+      serviceStub.failureMessage = 'Trigger 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found';
+
+      component.onOpenStatusDialog(trigger);
+      component.onConfirmStatusChange('Intento desactivar');
+
+      expect(component.operationError()).toBe('Revisá los datos ingresados.');
+      expect(component.operationError()).not.toContain('3fa85f64');
+    });
+
     it('sets operationError banner when status update fails with SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
       const trigger = serviceStub.triggersSignal()![0];
       serviceStub.shouldFail = true;
@@ -283,7 +336,7 @@ describe('TriggerCatalogPageComponent', () => {
     });
 
     it('provides accessible names on action buttons referencing trigger context', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const firstRow = rows[0];
 
       const editBtn = firstRow.querySelector('[aria-label^="Editar disparador"]');
@@ -295,13 +348,16 @@ describe('TriggerCatalogPageComponent', () => {
       expect(pauseBtn?.getAttribute('aria-label')).toContain('Nuevo Curso Creado');
     });
 
-    it('identifies system-required trigger with accessible label in table', () => {
-      const rows = compiled.querySelectorAll('.table-row');
+    it('identifies system-required trigger with a visible badge in table', () => {
+      const rows = compiled.querySelectorAll('generic-table tbody tr');
       const secondRow = rows[1]; // systemRequired = true
 
-      const protectedBadge = secondRow.querySelector('.type-cell generic-badge');
-      expect(protectedBadge?.getAttribute('aria-label')).toContain(
-        'Disparador obligatorio del sistema: no puede desactivarse',
+      expect(secondRow.querySelector('generic-badge')?.textContent).toContain('Protegido');
+    });
+
+    it('names the catalog table with a caption', () => {
+      expect(compiled.querySelector('generic-table caption')?.textContent).toContain(
+        'Disparadores de notificación',
       );
     });
   });
