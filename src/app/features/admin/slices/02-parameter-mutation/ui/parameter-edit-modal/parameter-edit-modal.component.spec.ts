@@ -303,6 +303,29 @@ describe('ParameterEditModalComponent', () => {
       expect(addButton()).toBeNull();
     });
 
+    it('explains difficulties and levels beside the new value only where options grow', () => {
+      // GIVEN
+      const helpLabels = (): (string | null)[] =>
+        Array.from(
+          host.querySelectorAll<HTMLButtonElement>(
+            '.visual-editor-section .title-row app-help-hint button[aria-haspopup]',
+          ),
+          button => button.getAttribute('aria-label'),
+        );
+
+      // WHEN / THEN
+      for (const key of ['PAR-01', 'PAR-02', 'PAR-09']) {
+        openParameter({ key, value: { a: 1 }, version: 1 });
+        expect(helpLabels()).toEqual(['Ayuda: Dificultades y niveles']);
+      }
+
+      openParameter({ key: 'PAR-03', value: { mandatory: 100, optional: 50 }, version: 1 });
+      expect(helpLabels()).toEqual([]);
+
+      openParameter({ key: 'PAR-04', value: 15, version: 1 });
+      expect(helpLabels()).toEqual([]);
+    });
+
     it('adds a row with a name and a value, and saves it next to the existing options', () => {
       openParameter(difficulties);
       addOption();
@@ -323,7 +346,7 @@ describe('ParameterEditModalComponent', () => {
     it('removes an added option before saving', () => {
       openParameter(difficulties);
       addOption();
-      host.querySelector<HTMLButtonElement>('button[aria-label^="Quitar"]')?.click();
+      host.querySelector<HTMLButtonElement>('button[aria-label^="Eliminar"]')?.click();
       fixture.detectChanges();
       typeInto(reasonField(), validReason);
 
@@ -335,14 +358,14 @@ describe('ParameterEditModalComponent', () => {
 
     it('does not let base difficulties be removed in PAR-01 and PAR-02', () => {
       openParameter(difficulties);
-      expect(host.querySelectorAll('button[aria-label^="Quitar"]').length).toBe(0);
+      expect(host.querySelectorAll('button[aria-label^="Eliminar"]').length).toBe(0);
 
       openParameter({
         key: 'PAR-02',
         value: { low: 10, medium: 20, high: 30 },
         version: 1,
       });
-      expect(host.querySelectorAll('button[aria-label^="Quitar"]').length).toBe(0);
+      expect(host.querySelectorAll('button[aria-label^="Eliminar"]').length).toBe(0);
     });
 
     it('allows removing an existing custom difficulty in PAR-01', () => {
@@ -353,13 +376,13 @@ describe('ParameterEditModalComponent', () => {
       });
 
       const removeBtn = host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Quitar Muy facil"]',
+        'button[aria-label="Eliminar Muy facil"]',
       );
       expect(removeBtn).not.toBeNull();
       removeBtn?.click();
       fixture.detectChanges();
 
-      expect(host.querySelector('button[aria-label="Quitar Muy facil"]')).toBeNull();
+      expect(host.querySelector('button[aria-label="Eliminar Muy facil"]')).toBeNull();
       expect(host.querySelector('#field-muy_facil')).toBeNull();
 
       typeInto(reasonField(), validReason);
@@ -597,7 +620,7 @@ describe('ParameterEditModalComponent', () => {
       const discard = 'Salir sin guardar';
 
       function removeTest(): void {
-        host.querySelector<HTMLButtonElement>('button[aria-label="Quitar Test"]')?.click();
+        host.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Test"]')?.click();
         fixture.detectChanges();
       }
 
@@ -844,7 +867,7 @@ describe('ParameterEditModalComponent', () => {
       openParameter({ key: 'PAR-09', value: tenLevels, version: 1 });
 
       const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
-        'button[aria-label^="Quitar"]',
+        'button[aria-label^="Eliminar"]',
       );
       expect(deleteButtons.length).toBe(10);
       deleteButtons.forEach(btn => expect(btn.disabled).toBe(true));
@@ -892,7 +915,7 @@ describe('ParameterEditModalComponent', () => {
       openParameter({ key: 'PAR-09', value: elevenLevels, version: 1 });
 
       const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
-        'button[aria-label^="Quitar"]',
+        'button[aria-label^="Eliminar"]',
       );
       expect(deleteButtons.length).toBe(11);
       deleteButtons.forEach(btn => expect(btn.disabled).toBe(false));
@@ -907,7 +930,7 @@ describe('ParameterEditModalComponent', () => {
 
       // Remove Nivel 3 (key level_3, xp 3000)
       const removeLevel3 = host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Quitar Nivel 3"]',
+        'button[aria-label="Eliminar Nivel 3"]',
       );
       expect(removeLevel3).not.toBeNull();
       removeLevel3?.click();
