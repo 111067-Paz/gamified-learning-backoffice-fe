@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericProgress, GenericStatusIcon, GenericStatusTone, GenericTitle } from '@platform/ui-kit';
+import {
+  GenericProgress,
+  GenericStatusIcon,
+  GenericStatusTone,
+  GenericTitle,
+} from '@platform/ui-kit';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
