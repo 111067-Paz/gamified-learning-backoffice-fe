@@ -1,3 +1,4 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
@@ -48,7 +49,14 @@ export type ProviderCardAction =
  */
 @Component({
   selector: 'app-llm-provider-card',
-  imports: [GenericAvatar, GenericButtonStyle, GenericDropdown, LlmProviderStatusComponent, TPipe],
+  imports: [
+    CdkDragHandle,
+    GenericAvatar,
+    GenericButtonStyle,
+    GenericDropdown,
+    LlmProviderStatusComponent,
+    TPipe,
+  ],
   templateUrl: './llm-provider-card.component.html',
   styleUrl: './llm-provider-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,8 +82,15 @@ export class LlmProviderCardComponent {
   readonly detailOpen = input(false);
   /** Whether whoever looks can load the balance of the key (a course teacher only sees it). */
   readonly fundsEditable = input(true);
+  /** Whether whoever looks may edit, rotate, test or remove the provider; else only the detail. */
+  readonly editable = input(true);
+
+  /** Whether the card shows its drag handle (the panel lets the person reorder the providers). */
+  readonly sortable = input(false);
 
   readonly action = output<ProviderCardAction>();
+  /** The handle was used with the keyboard: the panel moves the card one place. */
+  readonly moveRequested = output<-1 | 1>();
 
   private readonly openButton = viewChild.required<ElementRef<HTMLButtonElement>>('openButton');
   private readonly menu = viewChild(GenericDropdown);
@@ -115,6 +130,15 @@ export class LlmProviderCardComponent {
     const items: GenericMenuItem[] = [
       { id: 'detail', label: this.i18n.t('admin.llm.providers.card.detail') },
     ];
+    if (!this.editable()) {
+      if (this.balance() && this.fundsEditable()) {
+        items.push(
+          { id: 'topUp', label: this.i18n.t('admin.llm.providers.card.topUp') },
+          { id: 'correctFunds', label: this.i18n.t('admin.llm.providers.card.correctFunds') },
+        );
+      }
+      return items;
+    }
     if (!this.builtin()) {
       items.push({ id: 'edit', label: this.i18n.t('admin.llm.providers.card.edit') });
     }
@@ -126,7 +150,7 @@ export class LlmProviderCardComponent {
       });
     }
     items.push({ id: 'test', label: this.i18n.t('admin.llm.providers.card.test') });
-    if (this.balance()) {
+    if (this.balance() && this.fundsEditable()) {
       items.push(
         { id: 'topUp', label: this.i18n.t('admin.llm.providers.card.topUp') },
         { id: 'correctFunds', label: this.i18n.t('admin.llm.providers.card.correctFunds') },
@@ -161,6 +185,17 @@ export class LlmProviderCardComponent {
       }
       wasOpen = open;
     });
+  }
+
+  /**
+   * Keyboard alternative to dragging the card.
+   *
+   * @param event the arrow key
+   * @param offset -1 to move the card earlier, 1 later
+   */
+  onMoveKey(event: Event, offset: -1 | 1): void {
+    event.preventDefault();
+    this.moveRequested.emit(offset);
   }
 
   /** Release the UI-kit menu overlay before a view or route change. */
