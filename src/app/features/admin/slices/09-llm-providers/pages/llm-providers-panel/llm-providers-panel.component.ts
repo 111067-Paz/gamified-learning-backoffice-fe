@@ -13,22 +13,26 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { NavigationStart, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, switchMap } from 'rxjs';
-import { NavigationStart, Router } from '@angular/router';
 
 import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
+  GenericPopover,
   GenericSkeleton,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@platform/ui-kit';
 
 import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -106,7 +110,8 @@ const PANEL_COPY: Readonly<
     {
       readonly title: string;
       readonly lede: string;
-      readonly note: string;
+      /** Shown under the title; null when the help beside the title already says it. */
+      readonly note: string | null;
       readonly emptyTitle: string;
       readonly empty: string;
     }
@@ -115,7 +120,7 @@ const PANEL_COPY: Readonly<
   global: {
     title: 'admin.llm.providers.title',
     lede: 'admin.llm.providers.lede',
-    note: 'admin.llm.providers.globalNote',
+    note: null,
     emptyTitle: 'admin.llm.providers.emptyTitle',
     empty: 'admin.llm.providers.empty',
   },
@@ -147,8 +152,11 @@ const ONNX_PROTOCOL = 'onnx-local';
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
+    GenericPopover,
     GenericSkeleton,
+    GenericTitle,
     GenericViewToggle,
     HelpHintComponent,
     KeyFundsDrawerComponent,
@@ -167,6 +175,7 @@ export class LlmProvidersPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router, { optional: true });
   private scopePath: string | undefined;
 
@@ -204,11 +213,26 @@ export class LlmProvidersPanelComponent {
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
 
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** The page title on the Backoffice screen; a section under the host page title elsewhere. */
+  readonly headingLevel = computed(() => (this.scope().kind === 'global' ? 1 : 2));
+  /**
+   * The global providers are written with `llm.provider.write` and their key funds with
+   * `llm.consumption.write`, codes an organization ADMIN does not hold: it reads them only.
+   * Course and personal keys keep their own backend rules.
+   */
+  readonly canEdit = computed(
+    () => this.scope().kind !== 'global' || this.permissions.can('manageAiProviders'),
+  );
+  readonly canEditFunds = computed(
+    () => this.scope().kind !== 'global' || this.permissions.can('manageAiFunds'),
+  );
   /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
   /** What this list is, behind the "i" beside the title (the scope picks the topic). */
   readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
+  /** How the keys are kept, behind the "Tus claves se guardan de forma segura" button. */
   readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
+  readonly secureHelpOpen = signal(false);
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>
