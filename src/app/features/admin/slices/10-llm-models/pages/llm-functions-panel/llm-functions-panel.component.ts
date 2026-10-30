@@ -33,10 +33,12 @@ import {
   GenericPopover,
   GenericSkeleton,
   GenericStatusIcon,
+  GenericTitle,
 } from '@platform/ui-kit';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -129,6 +131,7 @@ interface OpenFunctionChat {
     GenericSkeleton,
     GenericPopover,
     GenericStatusIcon,
+    GenericTitle,
     LlmFunctionCardComponent,
     TPipe,
   ],
@@ -147,6 +150,7 @@ export class LlmFunctionsPanelComponent {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
 
   /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
   readonly scope = input.required<LlmScope>();
@@ -158,6 +162,8 @@ export class LlmFunctionsPanelComponent {
     return scope.kind === 'course' ? scope.courseId : undefined;
   });
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** The page title on the Backoffice screen; a section under the host page title in a course. */
+  readonly headingLevel = computed(() => (this.scope().kind === 'global' ? 1 : 2));
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
    * practical grader and authoring show only while llm-service knows them: globally they are read,
@@ -214,7 +220,10 @@ export class LlmFunctionsPanelComponent {
     () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
   );
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
-  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
+  /** The calibration target asks `llm.calibrations.read`; without it the card shows no candidate. */
+  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
+    () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
+  );
   readonly overrides = this.models.overridesResource(this.isGlobal);
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
   readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
@@ -304,8 +313,9 @@ export class LlmFunctionsPanelComponent {
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {
-    const active = this.activeEvaluator.value();
-    const candidate = this.evaluatorCandidate.value();
+    // value() of a failed resource throws: a failed read shows no evaluator instead.
+    const active = this.activeEvaluator.error() ? undefined : this.activeEvaluator.value();
+    const candidate = this.evaluatorCandidate.error() ? undefined : this.evaluatorCandidate.value();
     const isCandidate = !!candidate && candidate.id !== active?.id;
     const activeRef = active
       ? (this.refOf(active.id) ??
@@ -377,6 +387,17 @@ export class LlmFunctionsPanelComponent {
     return drafts;
   });
 
+  /**
+   * Whether the card may save. The platform evaluator is proposed and dropped on
+   * `/admin/evaluator-models`, which asks `llm.catalog.write`: a code only the platform pack holds,
+   * so an organization ADMIN reads it only. The other functions keep their assignment rules.
+   *
+   * @param fn the function of the card
+   */
+  editable(fn: LlmFunction): boolean {
+    return fn !== 'EVALUATOR' || this.isCourse() || this.permissions.can('manageAiModels');
+  }
+
   /** Whether the function's card shows in this scope (see `functions`). */
   private visible(fn: LlmFunction): boolean {
     if (
@@ -418,7 +439,9 @@ export class LlmFunctionsPanelComponent {
     }
     switch (fn) {
       case 'TUTOR': {
-        const chain = this.tutor.value();
+        // Without a model the Tutor answers 409, and value() of a failed resource throws: that
+        // would break change detection (a stale card and the global "unexpected error" toast).
+        const chain = this.tutor.error() ? undefined : this.tutor.value();
         return chain
           ? {
               principal: this.refOf(chain.principalModelDeploymentId),
@@ -490,7 +513,8 @@ export class LlmFunctionsPanelComponent {
    * @returns how many courses override it
    */
   overridesOf(fn: LlmFunction): number {
-    return this.isCourse() ? 0 : this.overrides.value().filter(item => item.function === fn).length;
+    if (this.isCourse() || this.overrides.error()) return 0;
+    return this.overrides.value().filter(item => item.function === fn).length;
   }
 
   /**
