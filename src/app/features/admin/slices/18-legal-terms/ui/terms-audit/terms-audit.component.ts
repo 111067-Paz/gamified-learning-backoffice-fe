@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,6 +21,7 @@ import {
 } from '@platform/ui-kit';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { AppDateTimePipe } from '../../../../../../core/format';
 import { PAGE_SIZE as PAGE_SIZES } from '../../../../../../core/pagination';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -80,7 +80,7 @@ const TONES: Record<TermsAuditAction, BadgeTone> = {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
+    AppDateTimePipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
