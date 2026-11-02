@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericAvatar, GenericBadge, GenericDataItem, GenericDrawer } from '@platform/ui-kit';
+import {
+  GenericAvatar,
+  GenericBadge,
+  GenericDataItem,
+  GenericDataList,
+  GenericDataValue,
+  GenericDrawer,
+  GenericProgress,
+} from '@platform/ui-kit';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
@@ -29,7 +37,10 @@ import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-
   imports: [
     GenericAvatar,
     GenericBadge,
+    GenericDataList,
+    GenericDataValue,
     GenericDrawer,
+    GenericProgress,
     HelpHintComponent,
     LlmProviderStatusComponent,
     OverlayFocusDirective,
