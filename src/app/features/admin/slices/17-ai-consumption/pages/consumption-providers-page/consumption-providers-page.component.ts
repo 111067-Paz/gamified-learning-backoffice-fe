@@ -27,7 +27,9 @@ import {
 } from '@platform/ui-kit';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { formatPercent, formatUsd, percentOf } from '../../data-access/decimal-usd';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
@@ -420,7 +422,11 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
           [empty]="false"
           (retry)="credentials.reload()"
         >
-          <app-key-funds-table [items]="filteredKeys()" (loadRequest)="onKeyLoad($event)" />
+          <app-key-funds-table
+            [items]="filteredKeys()"
+            [editable]="canEditFunds()"
+            (loadRequest)="onKeyLoad($event)"
+          />
         </app-consumption-state>
       </section>
 
@@ -431,11 +437,19 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConsumptionProvidersPageComponent {
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
+
+  /**
+   * The global key funds are written with `llm.consumption.write`, a code only the platform pack
+   * holds: an organization ADMIN reads the balances without the load and correct actions.
+   */
+  readonly canEditFunds = computed(() => this.permissions.can('manageAiFunds'));
 
   protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
@@ -711,7 +725,7 @@ export class ConsumptionProvidersPageComponent {
       periodSpent: formatUsd(item.periodSpentUsd ?? '0', locale),
       periodWithoutKey: this.periodWithoutKey(item, locale),
       liveStatus: item.liveStatus,
-      lastUpdate: item.lastFundsUpdate ? formatDateTime(item.lastFundsUpdate.at, locale) : null,
+      lastUpdate: item.lastFundsUpdate ? this.format.dateTime(item.lastFundsUpdate.at) : null,
       keysSummary: this.keysSummary(item, locale),
     }));
   });
@@ -879,24 +893,6 @@ export class ConsumptionProvidersPageComponent {
       replaceUrl: true,
     });
   }
-}
-
-/**
- * Date and time of a funds update in the given locale (the update is a moment, not a day), or the
- * value as it came when it is not a date.
- */
-export function formatDateTime(isoString: string, locale: string): string {
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return isoString;
-  }
-  return date.toLocaleString(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 /** First day of the month of `now`, `yyyy-MM-dd` in local time. */
