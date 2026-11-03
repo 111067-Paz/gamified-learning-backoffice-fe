@@ -11,6 +11,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { CredentialFunds, KeyFundsMovementKind } from '../../data-access/ai-consumption.models';
 import { formatPercent, formatUsd, percentOf } from '../../data-access/decimal-usd';
 
@@ -88,14 +89,20 @@ export interface KeyFundsRequest {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KeyFundsTableComponent {
+  private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   readonly items = input.required<readonly CredentialFunds[]>();
+  /** Whether whoever looks may load or correct the balances; otherwise the table only reads. */
+  readonly editable = input(true);
 
   readonly loadRequest = output<KeyFundsRequest>();
 
   readonly menuItems = computed<GenericTableAction[]>(() => {
     this.i18n.lang();
+    if (!this.editable()) {
+      return [];
+    }
     return [
       { id: 'TOP_UP', label: this.i18n.t('admin.aiConsumption.keys.topUp') },
       { id: 'SET', label: this.i18n.t('admin.aiConsumption.keys.correct') },
@@ -165,13 +172,7 @@ export class KeyFundsTableComponent {
     const movement = item.lastMovement!;
     return this.i18n.t(`admin.aiConsumption.keys.movement.${movement.kind}`, {
       amount: formatUsd(movement.amountUsd, locale),
-      date: new Date(movement.at).toLocaleString(locale, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      date: this.format.dateTime(movement.at),
     });
   }
 }
