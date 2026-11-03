@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CredentialFunds } from '../../data-access/ai-consumption.models';
 import { KeyFundsRequest, KeyFundsTableComponent } from './key-funds-table.component';
@@ -32,18 +33,25 @@ const ANTHROPIC: CredentialFunds = { ...GROQ_B, credentialId: 'z', providerKey: 
 describe('KeyFundsTableComponent', () => {
   let fixture: ComponentFixture<KeyFundsTableComponent>;
 
-  function render(items: CredentialFunds[]): HTMLElement {
+  function render(items: CredentialFunds[], editable = true): HTMLElement {
     TestBed.configureTestingModule({
       imports: [KeyFundsTableComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     });
     fixture = TestBed.createComponent(KeyFundsTableComponent);
     fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('editable', editable);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
 
   afterEach(() => fixture.destroy());
+
+  it('readOnly_offersNoBalanceActions', () => {
+    render([GROQ_A], false);
+
+    expect(fixture.componentInstance.menuItems()).toEqual([]);
+  });
 
   it('rows_orderedByProviderThenByName', () => {
     render([GROQ_B, ANTHROPIC, GROQ_A]);
@@ -60,6 +68,7 @@ describe('KeyFundsTableComponent', () => {
     expect(text).toMatch(/US\$\s?7,50/);
     expect(text).toContain('25');
     expect(text).toMatch(/Recarga de US\$\s?10,00/);
+    expect(text).toContain('02/10/2026 07:00');
   });
 
   it('row_showsWhatTheKeySpentInThePeriod_orZeroWhenLlmServiceSendsNothing', () => {
