@@ -222,7 +222,7 @@ describe('ReportConfigFormComponent', () => {
     it('render_courseOptional_offersTheWholePlatformAndShowsItByDefault', () => {
       const input = root().querySelector<HTMLInputElement>('.scope app-course-picker input');
 
-      expect(input?.value).toBe('Toda la plataforma');
+      expect(input?.value).toBe('Todos los cursos');
     });
 
     it('render_courseRequired_doesNotOfferTheWholePlatformAndSaysItIsRequired', () => {
@@ -260,6 +260,24 @@ describe('ReportConfigFormComponent', () => {
     // THEN
     expect(component.activeTab()).toBe('metrics');
     expect(emitted).toEqual([]);
+  });
+
+  it('canSaveTemplatesFalse_hidesTheSaveAsTemplateButton', () => {
+    // GIVEN
+    const label = 'Guardar como plantilla';
+    const buttons = (): string[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).map(
+        button => button.textContent?.trim() ?? '',
+      );
+    const before = buttons().filter(text => text === label).length;
+
+    // WHEN
+    fixture.componentRef.setInput('canSaveTemplates', false);
+    fixture.detectChanges();
+
+    // THEN
+    expect(before).toBe(1);
+    expect(buttons().filter(text => text === label)).toEqual([]);
   });
 
   it('openSaveDialog_invalidDefinition_keepsItClosed', () => {
