@@ -20,6 +20,7 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericSubtitle,
 } from '@platform/ui-kit';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -71,6 +72,7 @@ const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
 @Component({
   selector: 'app-report-builder-page',
   imports: [
+    GenericSubtitle,
     GenericButton,
     GenericCallout,
     GenericCard,
