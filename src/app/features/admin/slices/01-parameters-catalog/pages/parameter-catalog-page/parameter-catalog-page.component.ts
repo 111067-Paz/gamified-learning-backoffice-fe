@@ -34,6 +34,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTitle,
+  GenericSubtitle,
 } from '@platform/ui-kit';
 
 import { valueOr } from '../../../../../../core/http';
@@ -98,6 +99,7 @@ const PAGE_SIZE = 10;
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericBadge,
     GenericButton,
     GenericCallout,
