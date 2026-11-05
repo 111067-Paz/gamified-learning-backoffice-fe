@@ -22,6 +22,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTitle,
 } from '@platform/ui-kit';
 
@@ -98,6 +99,7 @@ function periodOf(param: string): IngestionPeriodKey {
     GenericNavTabs,
     GenericSegmented,
     GenericSkeleton,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     IngestionFailuresPanelComponent,

@@ -21,6 +21,7 @@ import {
   GenericEmptyState,
   GenericSelectOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTitle,
 } from '@platform/ui-kit';
 
@@ -197,6 +198,7 @@ function isPendingInstallationConflict(error: unknown): boolean {
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     ParameterCreateDrawerComponent,
