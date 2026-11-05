@@ -9,8 +9,8 @@ import { UserLookup } from '../../../data-access/user-lookup.service';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 
 import {
+  MANUAL_NOTICE_TITLE,
   NO_DATA_LABEL,
-  NOTICES_ENDPOINT,
   RISK_FACTOR_LABELS,
   RISK_TREND_LABELS,
   RiskTrend,
@@ -74,6 +74,28 @@ describe('toIdentityMap', () => {
       legajo: '100001',
     });
     expect(map.get('u-2')?.name).toBe('Luis Gómez');
+  });
+
+  it('toIdentityMap_userWithPhoto_keepsTheAvatarUrl', () => {
+    // GIVEN
+    const users = lookedUp(user({ avatarUrl: 'https://files.example/ana.png' }));
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect(map.get('u-1')?.avatarUrl).toBe('https://files.example/ana.png');
+  });
+
+  it('toIdentityMap_userWithoutPhoto_leavesTheAvatarUrlOut', () => {
+    // GIVEN
+    const users = lookedUp(user());
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN
+    expect('avatarUrl' in (map.get('u-1') ?? {})).toBe(false);
   });
 
   it('toIdentityMap_answerWithAnotherIdThanTheOneAskedFor_keysByTheIdAskedFor', () => {
@@ -144,9 +166,10 @@ describe('teacherPanelEndpoint', () => {
     expect(endpoint).toBe('/backoffice/reports/courses/a%2Fb/teacher');
   });
 
-  it('NOTICES_ENDPOINT_matchesContractPath', () => {
-    // GIVEN / WHEN / THEN
-    expect(NOTICES_ENDPOINT).toBe('/backoffice/reports/notices');
+  it('MANUAL_NOTICE_TITLE_fitsTheManualAlertTitleLimit', () => {
+    // GIVEN / WHEN / THEN: ManualAlertRequestDto caps the title at 120 characters
+    expect(MANUAL_NOTICE_TITLE.length).toBeGreaterThan(0);
+    expect(MANUAL_NOTICE_TITLE.length).toBeLessThanOrEqual(120);
   });
 });
 

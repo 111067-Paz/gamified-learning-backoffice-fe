@@ -28,6 +28,16 @@
       [value]="roles()"
       (valueChange)="setRoles($event)"
     />
+  } @else if (view() === 'done' && resultOptions().length > 1) {
+    <!-- The result filter lives in the page bar, like the role one (not as a column filter). -->
+    <generic-filter-chips
+      class="filters"
+      [label]="'admin.whitelist.columns.result' | t"
+      [multiple]="true"
+      [options]="resultOptions()"
+      [value]="results()"
+      (valueChange)="results.set($event)"
+    />
   }
 
   @if (proposedEmail(); as email) {
@@ -170,7 +180,7 @@
         <generic-skeleton variant="text" [lines]="skeletonLines" aria-hidden="true" />
       } @else if (requests() === null) {
         <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
-          {{ 'admin.whitelist.serviceHint' | t }}
+          {{ requestsError() }}
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
@@ -217,7 +227,7 @@
         <generic-skeleton variant="text" [lines]="skeletonLines" aria-hidden="true" />
       } @else if (requests() === null) {
         <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
-          {{ 'admin.whitelist.serviceHint' | t }}
+          {{ requestsError() }}
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
@@ -255,7 +265,10 @@
       } @else {
         <generic-empty-state
           [title]="
-            (searching() ? 'admin.whitelist.noMatchRequests' : 'admin.whitelist.noneDone') | t
+            (searching() || results().length
+              ? 'admin.whitelist.noMatchRequests'
+              : 'admin.whitelist.noneDone'
+            ) | t
           "
         />
       }
