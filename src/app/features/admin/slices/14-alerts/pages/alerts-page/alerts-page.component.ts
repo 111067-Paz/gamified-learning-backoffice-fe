@@ -17,10 +17,10 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericSubtitle,
 } from '@platform/ui-kit';
 
 import { valueOr } from '../../../../../../core/http';
@@ -63,12 +63,12 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
   selector: 'app-alerts-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
     GenericSkeleton,
     GenericTabs,
-    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     ActiveAlertsListComponent,
