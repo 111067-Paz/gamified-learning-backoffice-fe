@@ -24,6 +24,7 @@ import {
   GenericTitle,
   GenericViewToggle,
   ViewMode,
+  GenericSubtitle,
 } from '@platform/ui-kit';
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
@@ -106,6 +107,7 @@ export class AuditPdfJobError extends Error {
   selector: 'app-admin-audit-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     AnnouncePaginationDirective,
     GenericSkeleton,
     GenericButton,
