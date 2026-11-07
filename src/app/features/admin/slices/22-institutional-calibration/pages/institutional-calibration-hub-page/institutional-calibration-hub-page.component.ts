@@ -8,6 +8,7 @@ import {
   GenericIcon,
   GenericIconName,
   GenericSkeleton,
+  GenericSubtitle,
   GenericViewToggle,
   ViewMode,
 } from '@platform/ui-kit';
@@ -71,6 +72,7 @@ interface HubOption {
     AuthoringStartModalComponent,
     HelpHintComponent,
     TPipe,
+    GenericSubtitle,
   ],
   templateUrl: './institutional-calibration-hub-page.component.html',
   // The teacher's hub styles, so both screens look the same.
