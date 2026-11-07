@@ -19,6 +19,7 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericSubtitle,
 } from '@platform/ui-kit';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -88,6 +89,7 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
 @Component({
   selector: 'app-kpi-dashboard-page',
   imports: [
+    GenericSubtitle,
     CourseKpiCardComponent,
     CoursePickerComponent,
     DashboardAccessibleChartComponent,

@@ -33,7 +33,6 @@ import {
   GenericPopover,
   GenericSelect,
   GenericSelectOption,
-  GenericSpinner,
   GenericStatusIcon,
 } from '@platform/ui-kit';
 
@@ -113,7 +112,6 @@ export interface EvaluatorState {
     GenericDrawer,
     GenericPopover,
     GenericSelect,
-    GenericSpinner,
     GenericStatusIcon,
     NgTemplateOutlet,
     OverlayFocusDirective,
