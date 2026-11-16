@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { GenericTableRow } from '@platform/ui-kit';
+import { By } from '@angular/platform-browser';
+import { GenericPagination, GenericTableRow } from '@platform/ui-kit';
 
 import { vi } from 'vitest';
 
@@ -171,8 +172,9 @@ describe('IngestionHistoryPanelComponent', () => {
 
     // THEN
     expect(query().size).toBe(10);
-    const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
-    expect(pager?.querySelector('select')?.getAttribute('aria-label')).toBe('Filas por página');
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.pageSizeLabel()).toBe('Filas por página');
   });
 
   it('nextPage_keepsTheWindowOfTheFirstPageSoInsertedRowsDoNotShiftTheOffsets', async () => {
